@@ -151,10 +151,10 @@ fn rename_follows_declarations_wires_labels_classes_and_bus_aliases() {
 fn rename_reports_the_documented_error_codes() {
     let (handle, _dir) = seeded_design("rename-errors");
     let before = revision(handle);
-    assert_eq!(rename(handle, "VCC", "   ").unwrap_err().code, "session/argument-invalid");
-    assert_eq!(rename(handle, "NOPE", "X").unwrap_err().code, "net/not-found");
-    assert_eq!(rename(handle, "VCC", "GND").unwrap_err().code, "object/duplicate", "a declared name is refused");
-    assert_eq!(rename(handle, "net-1", "GND").unwrap_err().code, "object/duplicate", "lookup by id keeps the same rules");
+    assert_eq!(rename(handle, "VCC", "   ").unwrap_err().code(), "session/argument-invalid");
+    assert_eq!(rename(handle, "NOPE", "X").unwrap_err().code(), "net/not-found");
+    assert_eq!(rename(handle, "VCC", "GND").unwrap_err().code(), "object/duplicate", "a declared name is refused");
+    assert_eq!(rename(handle, "net-1", "GND").unwrap_err().code(), "object/duplicate", "lookup by id keeps the same rules");
     assert_eq!(revision(handle), before, "a refused rename adds no revision");
     close(handle).expect("close");
 }

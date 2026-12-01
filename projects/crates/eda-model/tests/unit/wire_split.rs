@@ -74,7 +74,7 @@ fn split_wire_refuses_both_endpoints_and_leaves_the_document_untouched() {
 
     for (x, y) in [(0.0, 0.0), (10.0, 0.0)] {
         let error = split(handle, "wire-1", x, y).expect_err("endpoint");
-        assert_eq!(error.code, "wire/split-point-not-interior");
+        assert_eq!(error.code(), "wire/split-point-not-interior");
     }
     assert_eq!(list_wires(handle, None).expect("list")["revision"].as_u64().expect("revision"), before);
     assert_eq!(list_wires(handle, None).expect("list")["wires"].as_array().expect("wires").len(), 1);
@@ -88,7 +88,7 @@ fn split_wire_refuses_points_off_the_segment() {
 
     for (x, y) in [(5.0, 1.0), (5.0, -0.5), (12.0, 0.0), (-1.0, 0.0)] {
         let error = split(handle, "wire-1", x, y).expect_err("off segment");
-        assert_eq!(error.code, "wire/split-point-not-interior", "point ({x}, {y})");
+        assert_eq!(error.code(), "wire/split-point-not-interior", "point ({x}, {y})");
     }
     close(handle).expect("close");
 }
@@ -99,11 +99,11 @@ fn split_wire_refuses_unknown_ids_non_finite_points_and_zero_length_wires() {
     add_segment(handle, None, [2.0, 2.0], [2.0, 2.0]);
 
     let missing = split(handle, "wire-9", 5.0, 0.0).expect_err("unknown wire");
-    assert_eq!(missing.code, "wire/not-found");
+    assert_eq!(missing.code(), "wire/not-found");
     let infinite = split(handle, "wire-1", f64::INFINITY, 0.0).expect_err("non-finite point");
-    assert_eq!(infinite.code, "session/argument-invalid");
+    assert_eq!(infinite.code(), "session/argument-invalid");
     let zero_length = split(handle, "wire-1", 2.0, 2.0).expect_err("zero-length wire");
-    assert_eq!(zero_length.code, "wire/split-point-not-interior");
+    assert_eq!(zero_length.code(), "wire/split-point-not-interior");
     close(handle).expect("close");
 }
 

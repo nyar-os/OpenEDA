@@ -86,10 +86,10 @@ fn rotate_and_mirror_reject_bad_arguments_and_unknown_references() {
     place(handle, "R1", "10k", 0.0, 0.0, &["1", "2"]);
     let before = list_components(handle, None).expect("list")["revision"].as_u64().expect("revision");
 
-    assert_eq!(rotate(handle, "R9", 90.0).expect_err("unknown reference").code, "object/not-found");
-    assert_eq!(rotate(handle, "R1", f64::NAN).expect_err("non-finite angle").code, "session/argument-invalid");
-    assert_eq!(mirror(handle, "R9", "x").expect_err("unknown reference").code, "object/not-found");
-    assert_eq!(mirror(handle, "R1", "z").expect_err("unknown axis").code, "session/argument-invalid");
+    assert_eq!(rotate(handle, "R9", 90.0).expect_err("unknown reference").code(), "object/not-found");
+    assert_eq!(rotate(handle, "R1", f64::NAN).expect_err("non-finite angle").code(), "session/argument-invalid");
+    assert_eq!(mirror(handle, "R9", "x").expect_err("unknown reference").code(), "object/not-found");
+    assert_eq!(mirror(handle, "R1", "z").expect_err("unknown axis").code(), "session/argument-invalid");
     assert_eq!(list_components(handle, None).expect("list")["revision"].as_u64().expect("revision"), before);
     close(handle).expect("close");
 }
@@ -225,7 +225,7 @@ fn validation_refuses_a_mirror_outside_the_axis_names() {
         next_net: 1,
         next_wire: 1,
     };
-    assert_eq!(validate_design(&design).expect_err("unknown axis").code, "format/invalid");
+    assert_eq!(validate_design(&design).expect_err("unknown axis").code(), "format/invalid");
     design.sheets[0].components[0].mirror = Some("x".to_string());
     validate_design(&design).expect("x is a valid axis");
 }

@@ -181,15 +181,15 @@ fn duplicate_refuses_unknown_references_prefixless_references_and_bad_offsets() 
     let before = list_components(handle, None).expect("list")["revision"].as_u64().expect("revision");
 
     let missing = duplicate(handle, "R9").expect_err("unknown reference");
-    assert_eq!(missing.code, "object/not-found");
+    assert_eq!(missing.code(), "object/not-found");
     let prefixless = duplicate(handle, "#1").expect_err("no prefix to derive");
-    assert_eq!(prefixless.code, "session/argument-invalid");
+    assert_eq!(prefixless.code(), "session/argument-invalid");
     let infinite = duplicate_component(
         handle,
         DuplicateComponentRequest { sheet: None, reference: "R1".to_string(), dx: f64::INFINITY, dy: 0.0 },
     )
     .expect_err("non-finite offset");
-    assert_eq!(infinite.code, "session/argument-invalid");
+    assert_eq!(infinite.code(), "session/argument-invalid");
     assert_eq!(list_components(handle, None).expect("list")["revision"].as_u64().expect("revision"), before);
     assert_eq!(list_components(handle, None).expect("list")["components"].as_array().expect("components").len(), 2);
     close(handle).expect("close");

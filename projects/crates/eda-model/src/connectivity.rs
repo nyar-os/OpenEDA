@@ -45,17 +45,50 @@ impl WireGroup {
     }
 }
 
+/// Stable kind of one connectivity [`Finding`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ConnectivityDiagnosticKind {
+    /// A wire group carries more than one net label.
+    WireNetConflict,
+    /// A wire group carries no net label.
+    WireNetUnassigned,
+    /// A junction does not lie on any wire.
+    JunctionFloating,
+}
+
+impl ConnectivityDiagnosticKind {
+    /// Stable issue code of this kind.
+    pub const fn code(self) -> &'static str {
+        match self {
+            Self::WireNetConflict => WIRE_NET_CONFLICT,
+            Self::WireNetUnassigned => WIRE_NET_UNASSIGNED,
+            Self::JunctionFloating => JUNCTION_FLOATING,
+        }
+    }
+}
+
 /// One connectivity finding, before the revision context is attached.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Finding {
-    /// Stable issue code, one of the constants in this module.
-    pub code: &'static str,
+    kind: ConnectivityDiagnosticKind,
     /// Severity understood by the inspector: `error` or `warning`.
     pub severity: &'static str,
     /// Object identity the finding points at.
     pub object_id: String,
     /// Human-readable message, deterministic for one sheet state.
     pub message: String,
+}
+
+impl Finding {
+    /// Builds a finding from a stable kind, a severity and its message parts.
+    pub fn new(kind: ConnectivityDiagnosticKind, severity: &'static str, object_id: String, message: String) -> Self {
+        Self { kind, severity, object_id, message }
+    }
+
+    /// Stable issue code, one of the constants in this module.
+    pub fn code(&self) -> &'static str {
+        self.kind.code()
+    }
 }
 
 /// Groups the wires of one sheet into electrically connected sets.
@@ -118,32 +151,32 @@ pub fn findings(sheet: &Sheet) -> Vec<Finding> {
         if group.is_conflict() {
             let anchor = wire_id(sheet, group.wires[0]);
             let labels = group.nets.iter().map(|net| format!("`{net}`")).collect::<Vec<_>>().join(" and ");
-            findings.push(Finding {
-                code: WIRE_NET_CONFLICT,
-                severity: "error",
-                object_id: anchor.clone(),
-                message: format!("wire group starting at `{anchor}` carries conflicting nets {labels}"),
-            });
+            findings.push(Finding::new(
+                ConnectivityDiagnosticKind::WireNetConflict,
+                "error",
+                anchor.clone(),
+                format!("wire group starting at `{anchor}` carries conflicting nets {labels}"),
+            ));
         }
         else if group.is_unassigned() {
             let anchor = wire_id(sheet, group.wires[0]);
-            findings.push(Finding {
-                code: WIRE_NET_UNASSIGNED,
-                severity: "warning",
-                object_id: anchor.clone(),
-                message: format!("wire group starting at `{anchor}` is not attached to a net"),
-            });
+            findings.push(Finding::new(
+                ConnectivityDiagnosticKind::WireNetUnassigned,
+                "warning",
+                anchor.clone(),
+                format!("wire group starting at `{anchor}` is not attached to a net"),
+            ));
         }
     }
     for (index, junction) in sheet.junctions.iter().enumerate() {
         let point = [junction.x, junction.y];
         if !sheet.wires.iter().any(|wire| on_wire(point, wire)) {
-            findings.push(Finding {
-                code: JUNCTION_FLOATING,
-                severity: "warning",
-                object_id: format!("junction-{index}"),
-                message: format!("junction at ({}, {}) does not lie on any wire", junction.x, junction.y),
-            });
+            findings.push(Finding::new(
+                ConnectivityDiagnosticKind::JunctionFloating,
+                "warning",
+                format!("junction-{index}"),
+                format!("junction at ({}, {}) does not lie on any wire", junction.x, junction.y),
+            ));
         }
     }
     findings

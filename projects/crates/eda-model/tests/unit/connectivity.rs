@@ -53,12 +53,22 @@ fn conflicts_unassigned_groups_and_floating_junctions_are_reported() {
         vec![Junction { x: 100.0, y: 100.0 }],
     );
     let findings = findings(&sheet);
-    let codes: Vec<&str> = findings.iter().map(|finding| finding.code).collect();
+    let codes: Vec<&str> = findings.iter().map(|finding| finding.code()).collect();
     assert!(codes.contains(&WIRE_NET_CONFLICT));
     assert!(codes.contains(&WIRE_NET_UNASSIGNED));
     assert!(codes.contains(&JUNCTION_FLOATING));
-    let conflict = findings.iter().find(|finding| finding.code == WIRE_NET_CONFLICT).expect("conflict");
+    let conflict = findings.iter().find(|finding| finding.code() == WIRE_NET_CONFLICT).expect("conflict");
     assert!(conflict.message.contains("VCC"));
     assert!(conflict.message.contains("GND"));
     assert_eq!(conflict.object_id, "wire-1");
+}
+
+#[test]
+fn diagnostic_kinds_keep_their_stable_codes() {
+    assert_eq!(ConnectivityDiagnosticKind::WireNetConflict.code(), "wire-net-conflict");
+    assert_eq!(ConnectivityDiagnosticKind::WireNetUnassigned.code(), "wire-net-unassigned");
+    assert_eq!(ConnectivityDiagnosticKind::JunctionFloating.code(), "junction-floating");
+    let finding =
+        Finding::new(ConnectivityDiagnosticKind::JunctionFloating, "warning", "junction-0".to_string(), "message".to_string());
+    assert_eq!(finding.code(), JUNCTION_FLOATING);
 }

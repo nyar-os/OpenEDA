@@ -244,44 +244,156 @@ pub(crate) const PIN_LENGTH: f64 = 2.54;
 /// Font size of the pin names printed inside the symbol body.
 const PIN_NAME_SIZE: f64 = 2.0;
 
+/// Stable kind of a [`ServiceError`].
+///
+/// Every variant keeps the code string the surfaces already read, so the
+/// closed set never changes an existing output.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ServiceErrorKind {
+    /// A requested capability is not implemented in this build.
+    CapabilityNotImplemented,
+    /// No design is open under the requested handle.
+    DesignNotFound,
+    /// The document is malformed.
+    FormatInvalid,
+    /// The document version is not supported.
+    FormatUnsupportedVersion,
+    /// The hierarchy check needs an open document path.
+    HierarchyDocumentPathMissing,
+    /// The undo or redo history is empty.
+    HistoryEmpty,
+    /// A junction already exists at the requested point.
+    JunctionDuplicate,
+    /// No junction exists at the requested index.
+    JunctionNotFound,
+    /// No net with that name exists on the sheet.
+    NetNotFound,
+    /// A no-connect flag is already attached to that pin.
+    NoConnectDuplicate,
+    /// No no-connect flag exists at the requested index.
+    NoConnectNotFound,
+    /// The pin named by a no-connect request is not declared.
+    NoConnectPinMissing,
+    /// An object with that identity already exists.
+    ObjectDuplicate,
+    /// An object with that identity does not exist.
+    ObjectNotFound,
+    /// A pin with that name is already declared.
+    PinDuplicate,
+    /// The pin is still referenced by a net or a no-connect flag.
+    PinInUse,
+    /// The component declares no pin with that name.
+    PinNotFound,
+    /// A request argument is missing, malformed or out of range.
+    SessionArgumentInvalid,
+    /// A design must keep at least one sheet.
+    SheetLastSheet,
+    /// A sheet still holds objects.
+    SheetNotEmpty,
+    /// No sheet with that id or name exists.
+    SheetNotFound,
+    /// The trace names a component that is not placed.
+    TraceComponentMissing,
+    /// The trace names a pin the component does not declare.
+    TracePinMissing,
+    /// A junction would sit inside the merged wire.
+    WireMergeJunction,
+    /// The two wires cannot be merged.
+    WireMergeMismatch,
+    /// No wire with that id is drawn on the sheet.
+    WireNotFound,
+    /// The split point is not strictly inside the wire.
+    WireSplitPointNotInterior,
+}
+
+impl ServiceErrorKind {
+    /// Stable, comparable code of this kind.
+    pub const fn code(self) -> &'static str {
+        match self {
+            Self::CapabilityNotImplemented => "capability/not-implemented",
+            Self::DesignNotFound => "design/not-found",
+            Self::FormatInvalid => "format/invalid",
+            Self::FormatUnsupportedVersion => "format/unsupported-version",
+            Self::HierarchyDocumentPathMissing => "hierarchy/document-path-missing",
+            Self::HistoryEmpty => "history/empty",
+            Self::JunctionDuplicate => "junction/duplicate",
+            Self::JunctionNotFound => "junction/not-found",
+            Self::NetNotFound => "net/not-found",
+            Self::NoConnectDuplicate => "no-connect/duplicate",
+            Self::NoConnectNotFound => "no-connect/not-found",
+            Self::NoConnectPinMissing => "no-connect/pin-missing",
+            Self::ObjectDuplicate => "object/duplicate",
+            Self::ObjectNotFound => "object/not-found",
+            Self::PinDuplicate => "pin/duplicate",
+            Self::PinInUse => "pin/in-use",
+            Self::PinNotFound => "pin/not-found",
+            Self::SessionArgumentInvalid => "session/argument-invalid",
+            Self::SheetLastSheet => "sheet/last-sheet",
+            Self::SheetNotEmpty => "sheet/not-empty",
+            Self::SheetNotFound => "sheet/not-found",
+            Self::TraceComponentMissing => "trace/component-missing",
+            Self::TracePinMissing => "trace/pin-missing",
+            Self::WireMergeJunction => "wire/merge-junction",
+            Self::WireMergeMismatch => "wire/merge-mismatch",
+            Self::WireNotFound => "wire/not-found",
+            Self::WireSplitPointNotInterior => "wire/split-point-not-interior",
+        }
+    }
+}
+
+impl Serialize for ServiceErrorKind {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        serializer.serialize_str(self.code())
+    }
+}
+
 /// Stable failure of one design operation.
-#[derive(Debug)]
+#[derive(Debug, Serialize)]
 pub struct ServiceError {
-    /// Stable, comparable code.
-    pub code: String,
+    /// Stable, comparable kind.
+    #[serde(rename = "code")]
+    kind: ServiceErrorKind,
     /// Human-readable message; never carries binary payloads.
     pub message: String,
 }
 
 impl ServiceError {
-    /// Builds a failure from a stable code and a message.
-    pub fn new(code: impl Into<String>, message: impl Into<String>) -> Self {
-        Self { code: code.into(), message: message.into() }
+    /// Builds a failure from a stable kind and a message.
+    pub fn new(kind: ServiceErrorKind, message: impl Into<String>) -> Self {
+        Self { kind, message: message.into() }
+    }
+
+    /// Stable, comparable code of this failure.
+    pub fn code(&self) -> &'static str {
+        self.kind.code()
     }
 }
 
 impl fmt::Display for ServiceError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(formatter, "{}: {}", self.code, self.message)
+        write!(formatter, "{}: {}", self.code(), self.message)
     }
 }
 
 impl std::error::Error for ServiceError {}
 
 fn invalid(message: impl Into<String>) -> ServiceError {
-    ServiceError::new("format/invalid", message)
+    ServiceError::new(ServiceErrorKind::FormatInvalid, message)
 }
 
 fn not_implemented(operation: &str) -> ServiceError {
-    ServiceError::new("capability/not-implemented", format!("`{operation}` is not implemented in this build"))
+    ServiceError::new(ServiceErrorKind::CapabilityNotImplemented, format!("`{operation}` is not implemented in this build"))
 }
 
 fn not_found(message: impl Into<String>) -> ServiceError {
-    ServiceError::new("object/not-found", message)
+    ServiceError::new(ServiceErrorKind::ObjectNotFound, message)
 }
 
 fn duplicate(message: impl Into<String>) -> ServiceError {
-    ServiceError::new("object/duplicate", message)
+    ServiceError::new(ServiceErrorKind::ObjectDuplicate, message)
 }
 
 /// Arguments of [`create`].
@@ -1683,9 +1795,9 @@ fn insert_session(session: Session) -> u64 {
 
 fn with_session<T>(handle: u64, action: impl FnOnce(&Session) -> Result<T, ServiceError>) -> Result<T, ServiceError> {
     let sessions = locked_sessions();
-    let session = sessions
-        .get(&handle)
-        .ok_or_else(|| ServiceError::new("design/not-found", format!("no design is open under handle {handle}")))?;
+    let session = sessions.get(&handle).ok_or_else(|| {
+        ServiceError::new(ServiceErrorKind::DesignNotFound, format!("no design is open under handle {handle}"))
+    })?;
     action(session)
 }
 
@@ -1699,9 +1811,9 @@ fn mutate(
     action: impl FnOnce(&mut Design) -> Result<Map<String, Value>, ServiceError>,
 ) -> Result<Value, ServiceError> {
     let mut sessions = locked_sessions();
-    let session = sessions
-        .get_mut(&handle)
-        .ok_or_else(|| ServiceError::new("design/not-found", format!("no design is open under handle {handle}")))?;
+    let session = sessions.get_mut(&handle).ok_or_else(|| {
+        ServiceError::new(ServiceErrorKind::DesignNotFound, format!("no design is open under handle {handle}"))
+    })?;
     let snapshot = session.design.clone();
     let before = session.design.revision;
     let mut payload = action(&mut session.design)?;
@@ -1777,7 +1889,7 @@ fn read_design(path: &Path) -> Result<Design, ServiceError> {
     let version = value.get("version").and_then(Value::as_u64).unwrap_or(0);
     if version != DOCUMENT_VERSION {
         return Err(ServiceError::new(
-            "format/unsupported-version",
+            ServiceErrorKind::FormatUnsupportedVersion,
             format!("document version {version} is not supported; this build reads version {DOCUMENT_VERSION}"),
         ));
     }
@@ -1870,18 +1982,21 @@ pub fn inspect(handle: u64, checks: Option<Vec<String>>) -> Result<Value, Servic
 pub fn inspect_with_options(handle: u64, options: InspectOptions) -> Result<Value, ServiceError> {
     for (code, level) in &options.severity {
         if code.trim().is_empty() {
-            return Err(ServiceError::new("session/argument-invalid", "a severity override needs a finding code"));
+            return Err(ServiceError::new(
+                ServiceErrorKind::SessionArgumentInvalid,
+                "a severity override needs a finding code",
+            ));
         }
         if !matches!(level.as_str(), "error" | "warning" | "info" | "off") {
             return Err(ServiceError::new(
-                "session/argument-invalid",
+                ServiceErrorKind::SessionArgumentInvalid,
                 format!("severity level `{level}` for `{code}` must be error, warning, info or off"),
             ));
         }
     }
     for waiver in &options.waivers {
         if waiver.code.trim().is_empty() {
-            return Err(ServiceError::new("session/argument-invalid", "a waiver needs a finding code"));
+            return Err(ServiceError::new(ServiceErrorKind::SessionArgumentInvalid, "a waiver needs a finding code"));
         }
     }
     let design = with_session(handle, |session| Ok(session.design.clone()))?;
@@ -2011,7 +2126,7 @@ pub fn list_nets(handle: u64, sheet: Option<&str>) -> Result<Value, ServiceError
 pub fn net_show(handle: u64, name: &str, sheet: Option<&str>) -> Result<Value, ServiceError> {
     let name = name.trim();
     if name.is_empty() {
-        return Err(ServiceError::new("session/argument-invalid", "a net name must not be empty"));
+        return Err(ServiceError::new(ServiceErrorKind::SessionArgumentInvalid, "a net name must not be empty"));
     }
     with_session(handle, |session| {
         let design = &session.design;
@@ -2053,7 +2168,7 @@ pub fn net_show(handle: u64, name: &str, sheet: Option<&str>) -> Result<Value, S
                 Some((_, needle)) => format!("net `{name}` is not declared on sheet `{needle}`"),
                 None => format!("net `{name}` is not declared in this design"),
             };
-            return Err(ServiceError::new("net/not-found", message));
+            return Err(ServiceError::new(ServiceErrorKind::NetNotFound, message));
         }
         let bus = bus_for_net(design, name).map(|bus| {
             json!({
@@ -2108,26 +2223,26 @@ pub fn list_buses(handle: u64) -> Result<Value, ServiceError> {
 pub fn add_bus(handle: u64, request: AddBusRequest) -> Result<Value, ServiceError> {
     let name = request.name.trim().to_string();
     if name.is_empty() {
-        return Err(ServiceError::new("session/argument-invalid", "a bus name must not be empty"));
+        return Err(ServiceError::new(ServiceErrorKind::SessionArgumentInvalid, "a bus name must not be empty"));
     }
     if request.width == 0 {
-        return Err(ServiceError::new("session/argument-invalid", "a bus width must be at least 1"));
+        return Err(ServiceError::new(ServiceErrorKind::SessionArgumentInvalid, "a bus width must be at least 1"));
     }
     let mut aliases = Vec::new();
     for raw in request.aliases {
         let alias = raw.trim().to_string();
         if alias.is_empty() {
-            return Err(ServiceError::new("session/argument-invalid", "a bus alias must not be empty"));
+            return Err(ServiceError::new(ServiceErrorKind::SessionArgumentInvalid, "a bus alias must not be empty"));
         }
         if breaks_net_grammar(&alias) {
             return Err(ServiceError::new(
-                "session/argument-invalid",
+                ServiceErrorKind::SessionArgumentInvalid,
                 format!("bus alias `{alias}` contains whitespace or a control character"),
             ));
         }
         if aliases.contains(&alias) {
             return Err(ServiceError::new(
-                "session/argument-invalid",
+                ServiceErrorKind::SessionArgumentInvalid,
                 format!("bus alias `{alias}` is declared more than once"),
             ));
         }
@@ -2146,7 +2261,10 @@ pub fn add_bus(handle: u64, request: AddBusRequest) -> Result<Value, ServiceErro
         }
         for alias in &aliases {
             if alias == &name {
-                return Err(ServiceError::new("session/argument-invalid", "a bus alias must differ from its bus name"));
+                return Err(ServiceError::new(
+                    ServiceErrorKind::SessionArgumentInvalid,
+                    "a bus alias must differ from its bus name",
+                ));
             }
             if declared(alias) {
                 return Err(duplicate(format!("bus alias `{alias}` already resolves to a declared bus")));
@@ -2182,20 +2300,23 @@ pub fn add_bus(handle: u64, request: AddBusRequest) -> Result<Value, ServiceErro
 pub fn update_bus(handle: u64, id: &str, request: UpdateBusRequest) -> Result<Value, ServiceError> {
     let width = request.width;
     if request.name.is_none() && width.is_none() && request.aliases.is_none() {
-        return Err(ServiceError::new("session/argument-invalid", "a bus update needs `name`, `width` or `aliases`"));
+        return Err(ServiceError::new(
+            ServiceErrorKind::SessionArgumentInvalid,
+            "a bus update needs `name`, `width` or `aliases`",
+        ));
     }
     let name = match request.name.as_deref() {
         Some(raw) => {
             let trimmed = raw.trim();
             if trimmed.is_empty() {
-                return Err(ServiceError::new("session/argument-invalid", "a bus name must not be empty"));
+                return Err(ServiceError::new(ServiceErrorKind::SessionArgumentInvalid, "a bus name must not be empty"));
             }
             Some(trimmed.to_string())
         }
         None => None,
     };
     if width == Some(0) {
-        return Err(ServiceError::new("session/argument-invalid", "a bus width must be at least 1"));
+        return Err(ServiceError::new(ServiceErrorKind::SessionArgumentInvalid, "a bus width must be at least 1"));
     }
     let aliases = match request.aliases {
         Some(raw_aliases) => {
@@ -2203,17 +2324,17 @@ pub fn update_bus(handle: u64, id: &str, request: UpdateBusRequest) -> Result<Va
             for raw in raw_aliases {
                 let alias = raw.trim().to_string();
                 if alias.is_empty() {
-                    return Err(ServiceError::new("session/argument-invalid", "a bus alias must not be empty"));
+                    return Err(ServiceError::new(ServiceErrorKind::SessionArgumentInvalid, "a bus alias must not be empty"));
                 }
                 if breaks_net_grammar(&alias) {
                     return Err(ServiceError::new(
-                        "session/argument-invalid",
+                        ServiceErrorKind::SessionArgumentInvalid,
                         format!("bus alias `{alias}` contains whitespace or a control character"),
                     ));
                 }
                 if cleaned.contains(&alias) {
                     return Err(ServiceError::new(
-                        "session/argument-invalid",
+                        ServiceErrorKind::SessionArgumentInvalid,
                         format!("bus alias `{alias}` is declared more than once"),
                     ));
                 }
@@ -2246,7 +2367,10 @@ pub fn update_bus(handle: u64, id: &str, request: UpdateBusRequest) -> Result<Va
         }
         for alias in &next_aliases {
             if alias == &next_name {
-                return Err(ServiceError::new("session/argument-invalid", "a bus alias must differ from its bus name"));
+                return Err(ServiceError::new(
+                    ServiceErrorKind::SessionArgumentInvalid,
+                    "a bus alias must differ from its bus name",
+                ));
             }
             if declared(alias) {
                 return Err(duplicate(format!("bus alias `{alias}` already resolves to a declared bus")));
@@ -2301,7 +2425,7 @@ pub fn remove_bus(handle: u64, bus: &str) -> Result<Value, ServiceError> {
 /// revision.
 pub fn add_variant(handle: u64, request: VariantRequest) -> Result<Value, ServiceError> {
     if request.name.trim().is_empty() {
-        return Err(ServiceError::new("session/argument-invalid", "a variant name must not be empty"));
+        return Err(ServiceError::new(ServiceErrorKind::SessionArgumentInvalid, "a variant name must not be empty"));
     }
     mutate(handle, |design| {
         let placed: HashSet<&str> = design
@@ -2381,26 +2505,29 @@ pub fn list_variants(handle: u64) -> Result<Value, ServiceError> {
 pub fn add_net_class(handle: u64, request: NetClassRequest) -> Result<Value, ServiceError> {
     let name = request.name.trim().to_string();
     if name.is_empty() {
-        return Err(ServiceError::new("session/argument-invalid", "a net class name must not be empty"));
+        return Err(ServiceError::new(ServiceErrorKind::SessionArgumentInvalid, "a net class name must not be empty"));
     }
     if breaks_net_grammar(&name) {
         return Err(ServiceError::new(
-            "session/argument-invalid",
+            ServiceErrorKind::SessionArgumentInvalid,
             format!("net class name `{name}` contains whitespace or a control character"),
         ));
     }
     if !request.width.is_finite() || request.width <= 0.0 {
-        return Err(ServiceError::new("session/argument-invalid", "a net class width must be a finite number above zero"));
+        return Err(ServiceError::new(
+            ServiceErrorKind::SessionArgumentInvalid,
+            "a net class width must be a finite number above zero",
+        ));
     }
     if !request.clearance.is_finite() || request.clearance < 0.0 {
         return Err(ServiceError::new(
-            "session/argument-invalid",
+            ServiceErrorKind::SessionArgumentInvalid,
             "net class clearance must be a finite number that is not negative",
         ));
     }
     if !request.via.is_finite() || request.via < 0.0 {
         return Err(ServiceError::new(
-            "session/argument-invalid",
+            ServiceErrorKind::SessionArgumentInvalid,
             "a net class via diameter must be a finite number that is not negative",
         ));
     }
@@ -2409,7 +2536,10 @@ pub fn add_net_class(handle: u64, request: NetClassRequest) -> Result<Value, Ser
         for net in &request.nets {
             let net = net.trim();
             if net.is_empty() {
-                return Err(ServiceError::new("session/argument-invalid", "a net class assignment must not be empty"));
+                return Err(ServiceError::new(
+                    ServiceErrorKind::SessionArgumentInvalid,
+                    "a net class assignment must not be empty",
+                ));
             }
             let declared = design.sheets.iter().any(|sheet| sheet.nets.iter().any(|entry| entry.name == net));
             if !declared {
@@ -2423,7 +2553,10 @@ pub fn add_net_class(handle: u64, request: NetClassRequest) -> Result<Value, Ser
         for bus in &request.buses {
             let bus = bus.trim();
             if bus.is_empty() {
-                return Err(ServiceError::new("session/argument-invalid", "a bus class assignment must not be empty"));
+                return Err(ServiceError::new(
+                    ServiceErrorKind::SessionArgumentInvalid,
+                    "a bus class assignment must not be empty",
+                ));
             }
             let canonical = design
                 .buses
@@ -2505,17 +2638,17 @@ pub fn list_net_classes(handle: u64) -> Result<Value, ServiceError> {
 pub fn set_reference_prefix(handle: u64, request: ReferencePrefixRequest) -> Result<Value, ServiceError> {
     let class = request.class.trim().to_string();
     if class.is_empty() {
-        return Err(ServiceError::new("session/argument-invalid", "a reference rule needs a component class"));
+        return Err(ServiceError::new(ServiceErrorKind::SessionArgumentInvalid, "a reference rule needs a component class"));
     }
     if breaks_net_grammar(&class) {
         return Err(ServiceError::new(
-            "session/argument-invalid",
+            ServiceErrorKind::SessionArgumentInvalid,
             format!("component class `{class}` contains whitespace or a control character"),
         ));
     }
     if !valid_reference_prefix(&request.prefix) {
         return Err(ServiceError::new(
-            "session/argument-invalid",
+            ServiceErrorKind::SessionArgumentInvalid,
             format!("prefix `{}` must be one to eight uppercase ASCII letters, for example R or TP", request.prefix),
         ));
     }
@@ -2585,7 +2718,7 @@ pub fn set_component_class(handle: u64, request: ComponentClassRequest) -> Resul
     let class = request.class.trim().to_string();
     if !class.is_empty() && breaks_net_grammar(&class) {
         return Err(ServiceError::new(
-            "session/argument-invalid",
+            ServiceErrorKind::SessionArgumentInvalid,
             format!("component class `{class}` contains whitespace or a control character"),
         ));
     }
@@ -2648,10 +2781,13 @@ pub fn list_component_classes(handle: u64) -> Result<Value, ServiceError> {
 /// Adds one component to a sheet and returns the created object.
 pub fn add_component(handle: u64, request: AddComponentRequest) -> Result<Value, ServiceError> {
     if request.reference.trim().is_empty() {
-        return Err(ServiceError::new("session/argument-invalid", "a component reference must not be empty"));
+        return Err(ServiceError::new(ServiceErrorKind::SessionArgumentInvalid, "a component reference must not be empty"));
     }
     if !request.x.is_finite() || !request.y.is_finite() || !request.rotation.is_finite() {
-        return Err(ServiceError::new("session/argument-invalid", "component coordinates must be finite numbers"));
+        return Err(ServiceError::new(
+            ServiceErrorKind::SessionArgumentInvalid,
+            "component coordinates must be finite numbers",
+        ));
     }
     mutate(handle, |design| {
         let index = sheet_index(design, request.sheet.as_deref())?;
@@ -2693,10 +2829,10 @@ pub fn add_component(handle: u64, request: AddComponentRequest) -> Result<Value,
 pub fn copy_component(handle: u64, request: CopyComponentRequest) -> Result<Value, ServiceError> {
     let new_reference = request.new_reference.trim().to_string();
     if new_reference.is_empty() {
-        return Err(ServiceError::new("session/argument-invalid", "a component reference must not be empty"));
+        return Err(ServiceError::new(ServiceErrorKind::SessionArgumentInvalid, "a component reference must not be empty"));
     }
     if !request.dx.is_finite() || !request.dy.is_finite() {
-        return Err(ServiceError::new("session/argument-invalid", "component offsets must be finite numbers"));
+        return Err(ServiceError::new(ServiceErrorKind::SessionArgumentInvalid, "component offsets must be finite numbers"));
     }
     mutate(handle, |design| {
         let index = sheet_index(design, request.sheet.as_deref())?;
@@ -2712,7 +2848,10 @@ pub fn copy_component(handle: u64, request: CopyComponentRequest) -> Result<Valu
         let x = source.x + request.dx;
         let y = source.y + request.dy;
         if !x.is_finite() || !y.is_finite() {
-            return Err(ServiceError::new("session/argument-invalid", "component coordinates must be finite numbers"));
+            return Err(ServiceError::new(
+                ServiceErrorKind::SessionArgumentInvalid,
+                "component coordinates must be finite numbers",
+            ));
         }
         let class = design.rules.component_classes.get(&source.id).cloned();
         let sheet = &mut design.sheets[index];
@@ -2756,7 +2895,7 @@ pub fn copy_component(handle: u64, request: CopyComponentRequest) -> Result<Valu
 /// `object/not-found`. One successful call adds exactly one revision.
 pub fn duplicate_component(handle: u64, request: DuplicateComponentRequest) -> Result<Value, ServiceError> {
     if !request.dx.is_finite() || !request.dy.is_finite() {
-        return Err(ServiceError::new("session/argument-invalid", "component offsets must be finite numbers"));
+        return Err(ServiceError::new(ServiceErrorKind::SessionArgumentInvalid, "component offsets must be finite numbers"));
     }
     mutate(handle, |design| {
         let index = sheet_index(design, request.sheet.as_deref())?;
@@ -2769,7 +2908,7 @@ pub fn duplicate_component(handle: u64, request: DuplicateComponentRequest) -> R
         let prefix: String = source.reference.chars().take_while(char::is_ascii_alphabetic).collect();
         if prefix.is_empty() {
             return Err(ServiceError::new(
-                "session/argument-invalid",
+                ServiceErrorKind::SessionArgumentInvalid,
                 format!("cannot derive a reference prefix from `{}`", source.reference),
             ));
         }
@@ -2786,7 +2925,10 @@ pub fn duplicate_component(handle: u64, request: DuplicateComponentRequest) -> R
         let x = source.x + request.dx;
         let y = source.y + request.dy;
         if !x.is_finite() || !y.is_finite() {
-            return Err(ServiceError::new("session/argument-invalid", "component coordinates must be finite numbers"));
+            return Err(ServiceError::new(
+                ServiceErrorKind::SessionArgumentInvalid,
+                "component coordinates must be finite numbers",
+            ));
         }
         let class = design.rules.component_classes.get(&source.id).cloned();
         let sheet = &mut design.sheets[index];
@@ -2868,12 +3010,15 @@ pub fn delete_component(handle: u64, reference: &str, sheet: Option<&str>) -> Re
 /// Moves one placed component, keeping its reference, value and pins.
 pub fn move_component(handle: u64, request: MoveComponentRequest) -> Result<Value, ServiceError> {
     if !request.x.is_finite() || !request.y.is_finite() {
-        return Err(ServiceError::new("session/argument-invalid", "component coordinates must be finite numbers"));
+        return Err(ServiceError::new(
+            ServiceErrorKind::SessionArgumentInvalid,
+            "component coordinates must be finite numbers",
+        ));
     }
     if let Some(rotation) = request.rotation
         && !rotation.is_finite()
     {
-        return Err(ServiceError::new("session/argument-invalid", "component rotation must be a finite number"));
+        return Err(ServiceError::new(ServiceErrorKind::SessionArgumentInvalid, "component rotation must be a finite number"));
     }
     mutate(handle, |design| {
         let index = sheet_index(design, request.sheet.as_deref())?;
@@ -2907,7 +3052,10 @@ pub fn move_component(handle: u64, request: MoveComponentRequest) -> Result<Valu
 pub fn update_component(handle: u64, request: UpdateComponentRequest) -> Result<Value, ServiceError> {
     for coordinate in request.x.iter().chain(request.y.iter()).chain(request.rotation.iter()) {
         if !coordinate.is_finite() {
-            return Err(ServiceError::new("session/argument-invalid", "component coordinates must be finite numbers"));
+            return Err(ServiceError::new(
+                ServiceErrorKind::SessionArgumentInvalid,
+                "component coordinates must be finite numbers",
+            ));
         }
     }
     if request.value.is_none()
@@ -2917,7 +3065,7 @@ pub fn update_component(handle: u64, request: UpdateComponentRequest) -> Result<
         && request.rotation.is_none()
     {
         return Err(ServiceError::new(
-            "session/argument-invalid",
+            ServiceErrorKind::SessionArgumentInvalid,
             "a component update needs `value`, `footprint`, `x`, `y` or `rotation`",
         ));
     }
@@ -2963,7 +3111,7 @@ pub fn update_component(handle: u64, request: UpdateComponentRequest) -> Result<
 /// revision.
 pub fn rotate_component(handle: u64, request: RotateComponentRequest) -> Result<Value, ServiceError> {
     if !request.angle.is_finite() {
-        return Err(ServiceError::new("session/argument-invalid", "component rotation must be a finite number"));
+        return Err(ServiceError::new(ServiceErrorKind::SessionArgumentInvalid, "component rotation must be a finite number"));
     }
     mutate(handle, |design| {
         let index = sheet_index(design, request.sheet.as_deref())?;
@@ -2974,7 +3122,10 @@ pub fn rotate_component(handle: u64, request: RotateComponentRequest) -> Result<
             })?;
         let rotation = component.rotation + request.angle;
         if !rotation.is_finite() {
-            return Err(ServiceError::new("session/argument-invalid", "component rotation must be a finite number"));
+            return Err(ServiceError::new(
+                ServiceErrorKind::SessionArgumentInvalid,
+                "component rotation must be a finite number",
+            ));
         }
         let changed = rotation != component.rotation;
         component.rotation = rotation;
@@ -3003,7 +3154,7 @@ pub fn rotate_component(handle: u64, request: RotateComponentRequest) -> Result<
 pub fn mirror_component(handle: u64, request: MirrorComponentRequest) -> Result<Value, ServiceError> {
     if request.axis != "x" && request.axis != "y" {
         return Err(ServiceError::new(
-            "session/argument-invalid",
+            ServiceErrorKind::SessionArgumentInvalid,
             format!("mirror axis `{}` must be `x` or `y`", request.axis),
         ));
     }
@@ -3021,7 +3172,10 @@ pub fn mirror_component(handle: u64, request: MirrorComponentRequest) -> Result<
         };
         let rotation = component.rotation + extra;
         if !rotation.is_finite() {
-            return Err(ServiceError::new("session/argument-invalid", "component rotation must be a finite number"));
+            return Err(ServiceError::new(
+                ServiceErrorKind::SessionArgumentInvalid,
+                "component rotation must be a finite number",
+            ));
         }
         component.mirror = mirror;
         component.rotation = rotation;
@@ -3066,11 +3220,11 @@ pub fn set_component_footprint(handle: u64, request: SetFootprintRequest) -> Res
 pub fn set_component_property(handle: u64, request: SetComponentPropertyRequest) -> Result<Value, ServiceError> {
     let key = request.key.trim().to_string();
     if key.is_empty() {
-        return Err(ServiceError::new("session/argument-invalid", "a component property needs a key"));
+        return Err(ServiceError::new(ServiceErrorKind::SessionArgumentInvalid, "a component property needs a key"));
     }
     if breaks_net_grammar(&key) {
         return Err(ServiceError::new(
-            "session/argument-invalid",
+            ServiceErrorKind::SessionArgumentInvalid,
             format!("component property key `{key}` contains whitespace or a control character"),
         ));
     }
@@ -3100,7 +3254,7 @@ pub fn set_component_property(handle: u64, request: SetComponentPropertyRequest)
 pub fn remove_component_property(handle: u64, request: RemoveComponentPropertyRequest) -> Result<Value, ServiceError> {
     let key = request.key.trim().to_string();
     if key.is_empty() {
-        return Err(ServiceError::new("session/argument-invalid", "a component property needs a key"));
+        return Err(ServiceError::new(ServiceErrorKind::SessionArgumentInvalid, "a component property needs a key"));
     }
     mutate(handle, |design| {
         let index = sheet_index(design, request.sheet.as_deref())?;
@@ -3186,11 +3340,11 @@ pub fn set_pin_type(handle: u64, request: SetPinTypeRequest) -> Result<Value, Se
 pub fn add_pin(handle: u64, request: AddPinRequest) -> Result<Value, ServiceError> {
     let pin = request.pin.trim().to_string();
     if pin.is_empty() {
-        return Err(ServiceError::new("session/argument-invalid", "a pin name must not be empty"));
+        return Err(ServiceError::new(ServiceErrorKind::SessionArgumentInvalid, "a pin name must not be empty"));
     }
     if breaks_node_grammar(&pin) {
         return Err(ServiceError::new(
-            "session/argument-invalid",
+            ServiceErrorKind::SessionArgumentInvalid,
             format!("pin name `{pin}` contains whitespace, a control character or a dot; `REF.PIN` nodes cannot carry it"),
         ));
     }
@@ -3203,7 +3357,7 @@ pub fn add_pin(handle: u64, request: AddPinRequest) -> Result<Value, ServiceErro
         let component = &mut design.sheets[index].components[position];
         if component.pins.iter().any(|candidate| candidate == &pin) {
             return Err(ServiceError::new(
-                "pin/duplicate",
+                ServiceErrorKind::PinDuplicate,
                 format!("component `{}` already declares pin `{pin}`", request.reference),
             ));
         }
@@ -3233,7 +3387,7 @@ pub fn remove_pin(handle: u64, request: RemovePinRequest) -> Result<Value, Servi
             )?;
         if !design.sheets[index].components[position].pins.iter().any(|candidate| candidate == &pin) {
             return Err(ServiceError::new(
-                "pin/not-found",
+                ServiceErrorKind::PinNotFound,
                 format!("component `{}` declares no pin `{pin}`", request.reference),
             ));
         }
@@ -3241,7 +3395,7 @@ pub fn remove_pin(handle: u64, request: RemovePinRequest) -> Result<Value, Servi
             for net in &sheet.nets {
                 if net.nodes.iter().any(|node| node.reference == request.reference && node.pin == pin) {
                     return Err(ServiceError::new(
-                        "pin/in-use",
+                        ServiceErrorKind::PinInUse,
                         format!("pin `{}.{pin}` is still used by net `{}`", request.reference, net.name),
                     ));
                 }
@@ -3249,7 +3403,7 @@ pub fn remove_pin(handle: u64, request: RemovePinRequest) -> Result<Value, Servi
             for flag in &sheet.no_connects {
                 if flag.node.as_ref().is_some_and(|node| node.reference == request.reference && node.pin == pin) {
                     return Err(ServiceError::new(
-                        "pin/in-use",
+                        ServiceErrorKind::PinInUse,
                         format!("pin `{}.{pin}` is still used by a no-connect flag", request.reference),
                     ));
                 }
@@ -3279,11 +3433,11 @@ pub fn rename_pin(handle: u64, request: RenamePinRequest) -> Result<Value, Servi
     let from = request.from.trim().to_string();
     let to = request.to.trim().to_string();
     if to.is_empty() {
-        return Err(ServiceError::new("session/argument-invalid", "a pin name must not be empty"));
+        return Err(ServiceError::new(ServiceErrorKind::SessionArgumentInvalid, "a pin name must not be empty"));
     }
     if breaks_node_grammar(&to) {
         return Err(ServiceError::new(
-            "session/argument-invalid",
+            ServiceErrorKind::SessionArgumentInvalid,
             format!("pin name `{to}` contains whitespace, a control character or a dot; `REF.PIN` nodes cannot carry it"),
         ));
     }
@@ -3295,7 +3449,10 @@ pub fn rename_pin(handle: u64, request: RenamePinRequest) -> Result<Value, Servi
             )?;
         let component = &mut design.sheets[index].components[position];
         let pin_index = component.pins.iter().position(|candidate| candidate == &from).ok_or_else(|| {
-            ServiceError::new("pin/not-found", format!("component `{}` declares no pin `{from}`", request.reference))
+            ServiceError::new(
+                ServiceErrorKind::PinNotFound,
+                format!("component `{}` declares no pin `{from}`", request.reference),
+            )
         })?;
         if from == to {
             let component = component.clone();
@@ -3307,7 +3464,7 @@ pub fn rename_pin(handle: u64, request: RenamePinRequest) -> Result<Value, Servi
         }
         if component.pins.iter().any(|candidate| candidate == &to) {
             return Err(ServiceError::new(
-                "pin/duplicate",
+                ServiceErrorKind::PinDuplicate,
                 format!("component `{}` already declares pin `{to}`", request.reference),
             ));
         }
@@ -3357,10 +3514,10 @@ pub fn swap_pins(handle: u64, request: SwapPinsRequest) -> Result<Value, Service
     let pin_a = request.pin_a.trim().to_string();
     let pin_b = request.pin_b.trim().to_string();
     if pin_a.is_empty() || pin_b.is_empty() {
-        return Err(ServiceError::new("session/argument-invalid", "pin names must not be empty"));
+        return Err(ServiceError::new(ServiceErrorKind::SessionArgumentInvalid, "pin names must not be empty"));
     }
     if pin_a == pin_b {
-        return Err(ServiceError::new("session/argument-invalid", "a pin cannot be swapped with itself"));
+        return Err(ServiceError::new(ServiceErrorKind::SessionArgumentInvalid, "a pin cannot be swapped with itself"));
     }
     mutate(handle, |design| {
         let index = sheet_index(design, request.sheet.as_deref())?;
@@ -3371,13 +3528,13 @@ pub fn swap_pins(handle: u64, request: SwapPinsRequest) -> Result<Value, Service
         let component = &design.sheets[index].components[position];
         if !component.pins.contains(&pin_a) {
             return Err(ServiceError::new(
-                "pin/not-found",
+                ServiceErrorKind::PinNotFound,
                 format!("component `{}` declares no pin `{pin_a}`", request.reference),
             ));
         }
         if !component.pins.contains(&pin_b) {
             return Err(ServiceError::new(
-                "pin/not-found",
+                ServiceErrorKind::PinNotFound,
                 format!("component `{}` declares no pin `{pin_b}`", request.reference),
             ));
         }
@@ -3543,17 +3700,17 @@ fn designator_prefix(reference: &str) -> String {
 /// Connects nodes to a named net, creating the net when it does not exist.
 pub fn connect_net(handle: u64, request: ConnectNetRequest) -> Result<Value, ServiceError> {
     if request.net.trim().is_empty() {
-        return Err(ServiceError::new("session/argument-invalid", "a net name must not be empty"));
+        return Err(ServiceError::new(ServiceErrorKind::SessionArgumentInvalid, "a net name must not be empty"));
     }
     mutate(handle, |design| {
         let index = sheet_index(design, request.sheet.as_deref())?;
         let sheet = &mut design.sheets[index];
         let mut parsed = Vec::new();
         for node in &request.nodes {
-            let (reference, pin) = node
-                .rsplit_once('.')
-                .filter(|(reference, pin)| !reference.is_empty() && !pin.is_empty())
-                .ok_or_else(|| ServiceError::new("session/argument-invalid", format!("`{node}` is not a `REF.PIN` node")))?;
+            let (reference, pin) =
+                node.rsplit_once('.').filter(|(reference, pin)| !reference.is_empty() && !pin.is_empty()).ok_or_else(|| {
+                    ServiceError::new(ServiceErrorKind::SessionArgumentInvalid, format!("`{node}` is not a `REF.PIN` node"))
+                })?;
             let component = sheet
                 .components
                 .iter()
@@ -3602,7 +3759,7 @@ pub fn connect_net(handle: u64, request: ConnectNetRequest) -> Result<Value, Ser
 pub fn rename_net(handle: u64, request: RenameNetRequest) -> Result<Value, ServiceError> {
     let name = request.name.trim().to_string();
     if name.is_empty() {
-        return Err(ServiceError::new("session/argument-invalid", "a net name must not be empty"));
+        return Err(ServiceError::new(ServiceErrorKind::SessionArgumentInvalid, "a net name must not be empty"));
     }
     mutate(handle, |design| {
         let sheet_position = sheet_index(design, request.sheet.as_deref())?;
@@ -3610,7 +3767,9 @@ pub fn rename_net(handle: u64, request: RenameNetRequest) -> Result<Value, Servi
             .nets
             .iter()
             .position(|net| net.id == request.net || net.name == request.net)
-            .ok_or_else(|| ServiceError::new("net/not-found", format!("no net `{}` is declared on this sheet", request.net)))?;
+            .ok_or_else(|| {
+                ServiceError::new(ServiceErrorKind::NetNotFound, format!("no net `{}` is declared on this sheet", request.net))
+            })?;
         let previous = design.sheets[sheet_position].nets[target].name.clone();
         let changed = previous != name;
         if changed && design.sheets.iter().any(|sheet| sheet.nets.iter().any(|net| net.name == name)) {
@@ -3681,7 +3840,7 @@ pub fn merge_nets(handle: u64, request: MergeNetsRequest) -> Result<Value, Servi
             .position(|net| net.id == request.source || net.name == request.source)
             .ok_or_else(|| not_found(format!("no net `{}` is declared on this sheet", request.source)))?;
         if target == source {
-            return Err(ServiceError::new("session/argument-invalid", "a net cannot be merged into itself"));
+            return Err(ServiceError::new(ServiceErrorKind::SessionArgumentInvalid, "a net cannot be merged into itself"));
         }
         let source_name = sheet.nets[source].name.clone();
         let target_name = sheet.nets[target].name.clone();
@@ -3790,10 +3949,16 @@ pub fn disconnect_net(handle: u64, request: DisconnectNetRequest) -> Result<Valu
     for node in &request.nodes {
         let Some((reference, pin)) = node.split_once('.')
         else {
-            return Err(ServiceError::new("session/argument-invalid", format!("`{node}` is not a `REF.PIN` node")));
+            return Err(ServiceError::new(
+                ServiceErrorKind::SessionArgumentInvalid,
+                format!("`{node}` is not a `REF.PIN` node"),
+            ));
         };
         if reference.is_empty() || pin.is_empty() {
-            return Err(ServiceError::new("session/argument-invalid", format!("`{node}` is not a `REF.PIN` node")));
+            return Err(ServiceError::new(
+                ServiceErrorKind::SessionArgumentInvalid,
+                format!("`{node}` is not a `REF.PIN` node"),
+            ));
         }
         wanted.push((reference.to_string(), pin.to_string()));
     }
@@ -3865,7 +4030,10 @@ pub fn delete_net(handle: u64, request: DeleteNetRequest) -> Result<Value, Servi
 /// flag (`no-connect/duplicate`).
 pub fn add_no_connect(handle: u64, request: AddNoConnectRequest) -> Result<Value, ServiceError> {
     if !request.x.is_finite() || !request.y.is_finite() {
-        return Err(ServiceError::new("session/argument-invalid", "no-connect coordinates must be finite numbers"));
+        return Err(ServiceError::new(
+            ServiceErrorKind::SessionArgumentInvalid,
+            "no-connect coordinates must be finite numbers",
+        ));
     }
     mutate(handle, |design| {
         let index = sheet_index(design, request.sheet.as_deref())?;
@@ -3874,19 +4042,19 @@ pub fn add_no_connect(handle: u64, request: AddNoConnectRequest) -> Result<Value
             let component =
                 sheet.components.iter().find(|component| component.reference == node.reference).ok_or_else(|| {
                     ServiceError::new(
-                        "no-connect/pin-missing",
+                        ServiceErrorKind::NoConnectPinMissing,
                         format!("no component `{}` is placed on this sheet", node.reference),
                     )
                 })?;
             if !component.pins.iter().any(|pin| pin == &node.pin) {
                 return Err(ServiceError::new(
-                    "no-connect/pin-missing",
+                    ServiceErrorKind::NoConnectPinMissing,
                     format!("component `{}` declares no pin `{}`", node.reference, node.pin),
                 ));
             }
             if sheet.no_connects.iter().any(|flag| flag.node.as_ref() == Some(node)) {
                 return Err(ServiceError::new(
-                    "no-connect/duplicate",
+                    ServiceErrorKind::NoConnectDuplicate,
                     format!("pin `{}.{}` already carries a no-connect flag", node.reference, node.pin),
                 ));
             }
@@ -3909,7 +4077,7 @@ pub fn delete_no_connect(handle: u64, index: usize, sheet: Option<&str>) -> Resu
         let target = &mut design.sheets[position];
         if index >= target.no_connects.len() {
             return Err(ServiceError::new(
-                "no-connect/not-found",
+                ServiceErrorKind::NoConnectNotFound,
                 format!("no no-connect flag exists at index {index} on this sheet"),
             ));
         }
@@ -3932,7 +4100,10 @@ pub fn delete_junction(handle: u64, index: usize, sheet: Option<&str>) -> Result
         let sheet_position = sheet_index(design, sheet)?;
         let target = &mut design.sheets[sheet_position];
         if index >= target.junctions.len() {
-            return Err(ServiceError::new("junction/not-found", format!("no junction at index {index} on this sheet")));
+            return Err(ServiceError::new(
+                ServiceErrorKind::JunctionNotFound,
+                format!("no junction at index {index} on this sheet"),
+            ));
         }
         let removed = target.junctions.remove(index);
         let remaining = target.junctions.len();
@@ -3952,13 +4123,16 @@ pub fn delete_junction(handle: u64, index: usize, sheet: Option<&str>) -> Result
 /// moving onto another junction is refused as `junction/duplicate`.
 pub fn move_junction(handle: u64, index: usize, sheet: Option<&str>, x: f64, y: f64) -> Result<Value, ServiceError> {
     if !x.is_finite() || !y.is_finite() {
-        return Err(ServiceError::new("session/argument-invalid", "junction coordinates must be finite numbers"));
+        return Err(ServiceError::new(ServiceErrorKind::SessionArgumentInvalid, "junction coordinates must be finite numbers"));
     }
     mutate(handle, |design| {
         let sheet_position = sheet_index(design, sheet)?;
         let target = &mut design.sheets[sheet_position];
         if index >= target.junctions.len() {
-            return Err(ServiceError::new("junction/not-found", format!("no junction at index {index} on this sheet")));
+            return Err(ServiceError::new(
+                ServiceErrorKind::JunctionNotFound,
+                format!("no junction at index {index} on this sheet"),
+            ));
         }
         if target
             .junctions
@@ -3967,7 +4141,7 @@ pub fn move_junction(handle: u64, index: usize, sheet: Option<&str>, x: f64, y: 
             .any(|(position, junction)| position != index && junction.x == x && junction.y == y)
         {
             return Err(ServiceError::new(
-                "junction/duplicate",
+                ServiceErrorKind::JunctionDuplicate,
                 format!("a junction already exists at ({x}, {y}) on this sheet"),
             ));
         }
@@ -4011,7 +4185,7 @@ pub fn delete_text(handle: u64, index: usize, sheet: Option<&str>) -> Result<Val
 /// list.
 pub fn move_text(handle: u64, index: usize, sheet: Option<&str>, x: f64, y: f64) -> Result<Value, ServiceError> {
     if !x.is_finite() || !y.is_finite() {
-        return Err(ServiceError::new("session/argument-invalid", "text coordinates must be finite numbers"));
+        return Err(ServiceError::new(ServiceErrorKind::SessionArgumentInvalid, "text coordinates must be finite numbers"));
     }
     mutate(handle, |design| {
         let sheet_position = sheet_index(design, sheet)?;
@@ -4061,15 +4235,15 @@ pub fn update_text(handle: u64, request: UpdateTextRequest) -> Result<Value, Ser
     if let Some(text) = &request.text
         && text.trim().is_empty()
     {
-        return Err(ServiceError::new("session/argument-invalid", "a text annotation must not be empty"));
+        return Err(ServiceError::new(ServiceErrorKind::SessionArgumentInvalid, "a text annotation must not be empty"));
     }
     for coordinate in request.x.iter().chain(request.y.iter()) {
         if !coordinate.is_finite() {
-            return Err(ServiceError::new("session/argument-invalid", "text coordinates must be finite numbers"));
+            return Err(ServiceError::new(ServiceErrorKind::SessionArgumentInvalid, "text coordinates must be finite numbers"));
         }
     }
     if request.text.is_none() && request.x.is_none() && request.y.is_none() {
-        return Err(ServiceError::new("session/argument-invalid", "a text update needs `text`, `x` or `y`"));
+        return Err(ServiceError::new(ServiceErrorKind::SessionArgumentInvalid, "a text update needs `text`, `x` or `y`"));
     }
     mutate(handle, |design| {
         let sheet_position = sheet_index(design, request.sheet.as_deref())?;
@@ -4103,18 +4277,21 @@ pub fn update_text(handle: u64, request: UpdateTextRequest) -> Result<Value, Ser
 /// is an annotation: adding it never creates, renames or merges a net.
 pub fn add_label(handle: u64, request: AddLabelRequest) -> Result<Value, ServiceError> {
     if request.text.trim().is_empty() {
-        return Err(ServiceError::new("session/argument-invalid", "a net label must not be empty"));
+        return Err(ServiceError::new(ServiceErrorKind::SessionArgumentInvalid, "a net label must not be empty"));
     }
     if !request.x.is_finite() || !request.y.is_finite() {
-        return Err(ServiceError::new("session/argument-invalid", "label coordinates must be finite numbers"));
+        return Err(ServiceError::new(ServiceErrorKind::SessionArgumentInvalid, "label coordinates must be finite numbers"));
     }
     let rotation = request.rotation.unwrap_or(0.0);
     if !rotation.is_finite() {
-        return Err(ServiceError::new("session/argument-invalid", "label rotation must be a finite number"));
+        return Err(ServiceError::new(ServiceErrorKind::SessionArgumentInvalid, "label rotation must be a finite number"));
     }
     let justify = request.justify.unwrap_or_else(default_justify);
     if !valid_justify(&justify) {
-        return Err(ServiceError::new("session/argument-invalid", "label justification must be left, right or center"));
+        return Err(ServiceError::new(
+            ServiceErrorKind::SessionArgumentInvalid,
+            "label justification must be left, right or center",
+        ));
     }
     mutate(handle, |design| {
         let index = sheet_index(design, request.sheet.as_deref())?;
@@ -4159,17 +4336,23 @@ pub fn update_label(handle: u64, request: UpdateLabelRequest) -> Result<Value, S
     if let Some(text) = &request.text
         && text.trim().is_empty()
     {
-        return Err(ServiceError::new("session/argument-invalid", "a net label must not be empty"));
+        return Err(ServiceError::new(ServiceErrorKind::SessionArgumentInvalid, "a net label must not be empty"));
     }
     for coordinate in request.x.iter().chain(request.y.iter()).chain(request.rotation.iter()) {
         if !coordinate.is_finite() {
-            return Err(ServiceError::new("session/argument-invalid", "label coordinates must be finite numbers"));
+            return Err(ServiceError::new(
+                ServiceErrorKind::SessionArgumentInvalid,
+                "label coordinates must be finite numbers",
+            ));
         }
     }
     if let Some(justify) = &request.justify
         && !valid_justify(justify)
     {
-        return Err(ServiceError::new("session/argument-invalid", "label justification must be left, right or center"));
+        return Err(ServiceError::new(
+            ServiceErrorKind::SessionArgumentInvalid,
+            "label justification must be left, right or center",
+        ));
     }
     if request.text.is_none()
         && request.x.is_none()
@@ -4179,7 +4362,7 @@ pub fn update_label(handle: u64, request: UpdateLabelRequest) -> Result<Value, S
         && request.justify.is_none()
     {
         return Err(ServiceError::new(
-            "session/argument-invalid",
+            ServiceErrorKind::SessionArgumentInvalid,
             "a label update needs `text`, `x`, `y`, `scope`, `rotation` or `justify`",
         ));
     }
@@ -4327,7 +4510,7 @@ fn free_label_id(design: &Design) -> String {
 /// Adds one wire segment to a sheet.
 pub fn add_wire(handle: u64, request: AddWireRequest) -> Result<Value, ServiceError> {
     if !request.from.iter().chain(request.to.iter()).all(|value| value.is_finite()) {
-        return Err(ServiceError::new("session/argument-invalid", "wire coordinates must be finite numbers"));
+        return Err(ServiceError::new(ServiceErrorKind::SessionArgumentInvalid, "wire coordinates must be finite numbers"));
     }
     mutate(handle, |design| {
         let index = sheet_index(design, request.sheet.as_deref())?;
@@ -4352,11 +4535,11 @@ pub fn add_wire(handle: u64, request: AddWireRequest) -> Result<Value, ServiceEr
 pub fn update_wire(handle: u64, request: UpdateWireRequest) -> Result<Value, ServiceError> {
     for point in request.from.iter().chain(request.to.iter()) {
         if !point.iter().all(|value| value.is_finite()) {
-            return Err(ServiceError::new("session/argument-invalid", "wire coordinates must be finite numbers"));
+            return Err(ServiceError::new(ServiceErrorKind::SessionArgumentInvalid, "wire coordinates must be finite numbers"));
         }
     }
     if request.net.is_none() && request.from.is_none() && request.to.is_none() {
-        return Err(ServiceError::new("session/argument-invalid", "a wire update needs `net`, `from` or `to`"));
+        return Err(ServiceError::new(ServiceErrorKind::SessionArgumentInvalid, "a wire update needs `net`, `from` or `to`"));
     }
     mutate(handle, |design| {
         let index = sheet_index(design, request.sheet.as_deref())?;
@@ -4396,15 +4579,14 @@ pub fn update_wire(handle: u64, request: UpdateWireRequest) -> Result<Value, Ser
 /// as `first` (the original id) and `second` (the new id).
 pub fn split_wire(handle: u64, request: SplitWireRequest) -> Result<Value, ServiceError> {
     if !request.x.is_finite() || !request.y.is_finite() {
-        return Err(ServiceError::new("session/argument-invalid", "wire coordinates must be finite numbers"));
+        return Err(ServiceError::new(ServiceErrorKind::SessionArgumentInvalid, "wire coordinates must be finite numbers"));
     }
     mutate(handle, |design| {
         let index = sheet_index(design, request.sheet.as_deref())?;
         let sheet = &mut design.sheets[index];
-        let position =
-            sheet.wires.iter().position(|wire| wire.id == request.id).ok_or_else(|| {
-                ServiceError::new("wire/not-found", format!("no wire `{}` is drawn on this sheet", request.id))
-            })?;
+        let position = sheet.wires.iter().position(|wire| wire.id == request.id).ok_or_else(|| {
+            ServiceError::new(ServiceErrorKind::WireNotFound, format!("no wire `{}` is drawn on this sheet", request.id))
+        })?;
         let original = sheet.wires[position].clone();
         let [x0, y0] = original.from;
         let [x1, y1] = original.to;
@@ -4413,7 +4595,7 @@ pub fn split_wire(handle: u64, request: SplitWireRequest) -> Result<Value, Servi
         let length_squared = delta_x * delta_x + delta_y * delta_y;
         if length_squared == 0.0 {
             return Err(ServiceError::new(
-                "wire/split-point-not-interior",
+                ServiceErrorKind::WireSplitPointNotInterior,
                 "a zero-length wire has no interior point to split at",
             ));
         }
@@ -4423,7 +4605,7 @@ pub fn split_wire(handle: u64, request: SplitWireRequest) -> Result<Value, Servi
         let tolerance = 1.0e-9 * length.max(1.0);
         if perpendicular > tolerance || along <= 1.0e-9 || along >= 1.0 - 1.0e-9 {
             return Err(ServiceError::new(
-                "wire/split-point-not-interior",
+                ServiceErrorKind::WireSplitPointNotInterior,
                 "the split point must lie on the segment and strictly between its endpoints",
             ));
         }
@@ -4469,16 +4651,19 @@ pub fn merge_wires(handle: u64, sheet: &str, first: usize, second: usize) -> Res
         let second_wire =
             target.wires.get(second).cloned().ok_or_else(|| not_found(format!("no wire at index {second} on this sheet")))?;
         if first == second {
-            return Err(ServiceError::new("wire/merge-mismatch", "a wire cannot be merged with itself"));
+            return Err(ServiceError::new(ServiceErrorKind::WireMergeMismatch, "a wire cannot be merged with itself"));
         }
         if wire_net_name(first_wire.net.as_deref()) != wire_net_name(second_wire.net.as_deref()) {
-            return Err(ServiceError::new("wire/merge-mismatch", "the wires must name the same net before they can be merged"));
+            return Err(ServiceError::new(
+                ServiceErrorKind::WireMergeMismatch,
+                "the wires must name the same net before they can be merged",
+            ));
         }
         let first_length = segment_length(first_wire.from, first_wire.to);
         let second_length = segment_length(second_wire.from, second_wire.to);
         let tolerance = 1.0e-9 * first_length.max(second_length).max(1.0);
         if first_length <= tolerance || second_length <= tolerance {
-            return Err(ServiceError::new("session/argument-invalid", "a zero-length wire cannot be merged"));
+            return Err(ServiceError::new(ServiceErrorKind::SessionArgumentInvalid, "a zero-length wire cannot be merged"));
         }
         let first_ends = [first_wire.from, first_wire.to];
         let second_ends = [second_wire.from, second_wire.to];
@@ -4495,15 +4680,18 @@ pub fn merge_wires(handle: u64, sheet: &str, first: usize, second: usize) -> Res
         let (first_end, second_end, shared_point) = match (touches, shared) {
             (1, Some(shared)) => shared,
             (0, _) => {
-                return Err(ServiceError::new("wire/merge-mismatch", "the wires do not share an endpoint"));
+                return Err(ServiceError::new(ServiceErrorKind::WireMergeMismatch, "the wires do not share an endpoint"));
             }
             _ => {
-                return Err(ServiceError::new("wire/merge-mismatch", "the wires overlap or share both endpoints"));
+                return Err(ServiceError::new(
+                    ServiceErrorKind::WireMergeMismatch,
+                    "the wires overlap or share both endpoints",
+                ));
             }
         };
         if target.junctions.iter().any(|junction| points_within([junction.x, junction.y], shared_point, tolerance)) {
             return Err(ServiceError::new(
-                "wire/merge-junction",
+                ServiceErrorKind::WireMergeJunction,
                 format!("a junction at ({}, {}) would sit inside the merged wire", shared_point[0], shared_point[1]),
             ));
         }
@@ -4515,7 +4703,7 @@ pub fn merge_wires(handle: u64, sheet: &str, first: usize, second: usize) -> Res
         let dot = first_direction[0] * second_direction[0] + first_direction[1] * second_direction[1];
         if cross.abs() > 1.0e-9 || dot >= 0.0 {
             return Err(ServiceError::new(
-                "wire/merge-mismatch",
+                ServiceErrorKind::WireMergeMismatch,
                 "the wires must be collinear and extend in opposite directions from the shared endpoint",
             ));
         }
@@ -4526,7 +4714,7 @@ pub fn merge_wires(handle: u64, sheet: &str, first: usize, second: usize) -> Res
             to: if first_end == 1 { second_far } else { first_wire.to },
         };
         if segment_length(merged.from, merged.to) <= tolerance {
-            return Err(ServiceError::new("session/argument-invalid", "the merged wire would be zero length"));
+            return Err(ServiceError::new(ServiceErrorKind::SessionArgumentInvalid, "the merged wire would be zero length"));
         }
         target.wires.remove(second);
         let first_position = if second < first { first - 1 } else { first };
@@ -4549,16 +4737,19 @@ pub fn merge_wires(handle: u64, sheet: &str, first: usize, second: usize) -> Res
 /// instead of adding a revision.
 pub fn translate_objects(handle: u64, request: TranslateRequest) -> Result<Value, ServiceError> {
     if !request.dx.is_finite() || !request.dy.is_finite() {
-        return Err(ServiceError::new("session/argument-invalid", "the translate offset must be finite numbers"));
+        return Err(ServiceError::new(ServiceErrorKind::SessionArgumentInvalid, "the translate offset must be finite numbers"));
     }
     if request.references.is_empty() && request.wires.is_empty() {
         return Err(ServiceError::new(
-            "session/argument-invalid",
+            ServiceErrorKind::SessionArgumentInvalid,
             "a translate request needs at least one component reference or wire id",
         ));
     }
     if request.dx == 0.0 && request.dy == 0.0 {
-        return Err(ServiceError::new("session/argument-invalid", "the translate offset must move at least one axis"));
+        return Err(ServiceError::new(
+            ServiceErrorKind::SessionArgumentInvalid,
+            "the translate offset must move at least one axis",
+        ));
     }
     mutate(handle, |design| {
         let index = sheet_index(design, request.sheet.as_deref())?;
@@ -4639,13 +4830,13 @@ pub fn delete_wire(handle: u64, wire: &str, sheet: Option<&str>) -> Result<Value
 /// `(x, y)` is refused as `junction/duplicate` instead of stacking two dots.
 pub fn add_junction(handle: u64, request: AddJunctionRequest) -> Result<Value, ServiceError> {
     if !request.x.is_finite() || !request.y.is_finite() {
-        return Err(ServiceError::new("session/argument-invalid", "junction coordinates must be finite numbers"));
+        return Err(ServiceError::new(ServiceErrorKind::SessionArgumentInvalid, "junction coordinates must be finite numbers"));
     }
     mutate(handle, |design| {
         let index = sheet_index(design, request.sheet.as_deref())?;
         if design.sheets[index].junctions.iter().any(|junction| junction.x == request.x && junction.y == request.y) {
             return Err(ServiceError::new(
-                "junction/duplicate",
+                ServiceErrorKind::JunctionDuplicate,
                 format!("a junction already exists at ({}, {}) on this sheet", request.x, request.y),
             ));
         }
@@ -4661,7 +4852,7 @@ pub fn add_junction(handle: u64, request: AddJunctionRequest) -> Result<Value, S
 /// Adds one free text annotation to a sheet.
 pub fn add_text(handle: u64, request: AddTextRequest) -> Result<Value, ServiceError> {
     if !request.x.is_finite() || !request.y.is_finite() {
-        return Err(ServiceError::new("session/argument-invalid", "text coordinates must be finite numbers"));
+        return Err(ServiceError::new(ServiceErrorKind::SessionArgumentInvalid, "text coordinates must be finite numbers"));
     }
     mutate(handle, |design| {
         let index = sheet_index(design, request.sheet.as_deref())?;
@@ -4684,17 +4875,20 @@ pub fn add_text(handle: u64, request: AddTextRequest) -> Result<Value, ServiceEr
 pub fn add_hierarchy(handle: u64, request: AddHierarchyRequest) -> Result<Value, ServiceError> {
     let name = request.name.trim().to_string();
     if name.is_empty() {
-        return Err(ServiceError::new("session/argument-invalid", "a hierarchical sheet needs a name"));
+        return Err(ServiceError::new(ServiceErrorKind::SessionArgumentInvalid, "a hierarchical sheet needs a name"));
     }
     let file = request.file.trim().to_string();
     if file.is_empty() {
-        return Err(ServiceError::new("session/argument-invalid", "a hierarchical sheet needs a child file name"));
+        return Err(ServiceError::new(
+            ServiceErrorKind::SessionArgumentInvalid,
+            "a hierarchical sheet needs a child file name",
+        ));
     }
     if !request.x.is_finite() || !request.y.is_finite() || !request.width.is_finite() || !request.height.is_finite() {
-        return Err(ServiceError::new("session/argument-invalid", "hierarchical sheet geometry must be finite"));
+        return Err(ServiceError::new(ServiceErrorKind::SessionArgumentInvalid, "hierarchical sheet geometry must be finite"));
     }
     if request.width <= 0.0 || request.height <= 0.0 {
-        return Err(ServiceError::new("session/argument-invalid", "a hierarchical sheet needs a positive size"));
+        return Err(ServiceError::new(ServiceErrorKind::SessionArgumentInvalid, "a hierarchical sheet needs a positive size"));
     }
     mutate(handle, |design| {
         if design.hierarchy.iter().any(|sheet| sheet.name == name) {
@@ -4754,7 +4948,7 @@ pub fn check_hierarchy(handle: u64) -> Result<Value, ServiceError> {
     let (design, document_path) = with_session(handle, |session| {
         let path = session.path.clone().ok_or_else(|| {
             ServiceError::new(
-                "hierarchy/document-path-missing",
+                ServiceErrorKind::HierarchyDocumentPathMissing,
                 "the open design has no document path; open it from a file or save it before running the hierarchy check",
             )
         })?;
@@ -4963,10 +5157,13 @@ pub fn remove_hierarchy(handle: u64, sheet: &str) -> Result<Value, ServiceError>
 pub fn add_hierarchy_port(handle: u64, request: AddHierarchyPortRequest) -> Result<Value, ServiceError> {
     let name = request.name.trim().to_string();
     if name.is_empty() {
-        return Err(ServiceError::new("session/argument-invalid", "a hierarchical port needs a name"));
+        return Err(ServiceError::new(ServiceErrorKind::SessionArgumentInvalid, "a hierarchical port needs a name"));
     }
     if !request.x.is_finite() || !request.y.is_finite() {
-        return Err(ServiceError::new("session/argument-invalid", "hierarchical port coordinates must be finite"));
+        return Err(ServiceError::new(
+            ServiceErrorKind::SessionArgumentInvalid,
+            "hierarchical port coordinates must be finite",
+        ));
     }
     mutate(handle, |design| {
         let index = design
@@ -4994,7 +5191,7 @@ pub fn add_hierarchy_port(handle: u64, request: AddHierarchyPortRequest) -> Resu
 pub fn remove_hierarchy_port(handle: u64, request: RemoveHierarchyPortRequest) -> Result<Value, ServiceError> {
     let name = request.name.trim().to_string();
     if name.is_empty() {
-        return Err(ServiceError::new("session/argument-invalid", "a hierarchical port needs a name"));
+        return Err(ServiceError::new(ServiceErrorKind::SessionArgumentInvalid, "a hierarchical port needs a name"));
     }
     mutate(handle, |design| {
         let index = design
@@ -5019,7 +5216,7 @@ pub fn add_sheet(handle: u64, name: Option<&str>) -> Result<Value, ServiceError>
     mutate(handle, |design| {
         let name = match name {
             Some(name) if name.trim().is_empty() => {
-                return Err(ServiceError::new("session/argument-invalid", "a sheet name must not be empty"));
+                return Err(ServiceError::new(ServiceErrorKind::SessionArgumentInvalid, "a sheet name must not be empty"));
             }
             Some(name) => name.trim().to_string(),
             None => {
@@ -5060,7 +5257,7 @@ pub fn add_sheet(handle: u64, name: Option<&str>) -> Result<Value, ServiceError>
 pub fn rename_sheet(handle: u64, sheet: &str, name: &str) -> Result<Value, ServiceError> {
     let name = name.trim().to_string();
     if name.is_empty() {
-        return Err(ServiceError::new("session/argument-invalid", "a sheet name must not be empty"));
+        return Err(ServiceError::new(ServiceErrorKind::SessionArgumentInvalid, "a sheet name must not be empty"));
     }
     mutate(handle, |design| {
         let index = sheet_index(design, Some(sheet))?;
@@ -5085,13 +5282,13 @@ pub fn delete_sheet(handle: u64, sheet: &str) -> Result<Value, ServiceError> {
     mutate(handle, |design| {
         let index = sheet_index(design, Some(sheet))?;
         if design.sheets.len() == 1 {
-            return Err(ServiceError::new("sheet/last-sheet", "a design must keep at least one sheet"));
+            return Err(ServiceError::new(ServiceErrorKind::SheetLastSheet, "a design must keep at least one sheet"));
         }
         let target = &design.sheets[index];
         let objects = target.components.len() + target.nets.len() + target.wires.len();
         if objects > 0 {
             return Err(ServiceError::new(
-                "sheet/not-empty",
+                ServiceErrorKind::SheetNotEmpty,
                 format!("sheet `{}` still holds {objects} object(s); delete them before the sheet", target.id),
             ));
         }
@@ -5106,15 +5303,15 @@ pub fn delete_sheet(handle: u64, sheet: &str) -> Result<Value, ServiceError> {
 /// Restores the document snapshot taken before the newest edit.
 pub fn undo(handle: u64) -> Result<Value, ServiceError> {
     let mut sessions = locked_sessions();
-    let session = sessions
-        .get_mut(&handle)
-        .ok_or_else(|| ServiceError::new("design/not-found", format!("no design is open under handle {handle}")))?;
+    let session = sessions.get_mut(&handle).ok_or_else(|| {
+        ServiceError::new(ServiceErrorKind::DesignNotFound, format!("no design is open under handle {handle}"))
+    })?;
     let revision = session.design.revision;
     let current = session.design.clone();
     let snapshot = session
         .history
         .undo(current)
-        .ok_or_else(|| ServiceError::new("history/empty", "there is no edit to undo on this handle"))?;
+        .ok_or_else(|| ServiceError::new(ServiceErrorKind::HistoryEmpty, "there is no edit to undo on this handle"))?;
     session.design = snapshot;
     session.design.revision = revision + 1;
     Ok(json!({
@@ -5128,15 +5325,15 @@ pub fn undo(handle: u64) -> Result<Value, ServiceError> {
 /// Reapplies the snapshot that the newest undo displaced.
 pub fn redo(handle: u64) -> Result<Value, ServiceError> {
     let mut sessions = locked_sessions();
-    let session = sessions
-        .get_mut(&handle)
-        .ok_or_else(|| ServiceError::new("design/not-found", format!("no design is open under handle {handle}")))?;
+    let session = sessions.get_mut(&handle).ok_or_else(|| {
+        ServiceError::new(ServiceErrorKind::DesignNotFound, format!("no design is open under handle {handle}"))
+    })?;
     let revision = session.design.revision;
     let current = session.design.clone();
     let snapshot = session
         .history
         .redo(current)
-        .ok_or_else(|| ServiceError::new("history/empty", "there is no undone edit to redo on this handle"))?;
+        .ok_or_else(|| ServiceError::new(ServiceErrorKind::HistoryEmpty, "there is no undone edit to redo on this handle"))?;
     session.design = snapshot;
     session.design.revision = revision + 1;
     Ok(json!({
@@ -5152,7 +5349,7 @@ pub fn close(handle: u64) -> Result<(), ServiceError> {
     let mut sessions = locked_sessions();
     match sessions.remove(&handle) {
         Some(_) => Ok(()),
-        None => Err(ServiceError::new("design/not-found", format!("no design is open under handle {handle}"))),
+        None => Err(ServiceError::new(ServiceErrorKind::DesignNotFound, format!("no design is open under handle {handle}"))),
     }
 }
 
@@ -5193,13 +5390,13 @@ pub fn export_with_options(
     }
     if variant.is_some() && format != "bom" && format != "bom_json" && format != "bom_html" {
         return Err(ServiceError::new(
-            "session/argument-invalid",
+            ServiceErrorKind::SessionArgumentInvalid,
             format!("a BOM variant applies to `bom`, `bom_json` and `bom_html`, not `{format}`"),
         ));
     }
     if sheet.is_some() && format != "svg" && format != "pdf" && format != "png" {
         return Err(ServiceError::new(
-            "session/argument-invalid",
+            ServiceErrorKind::SessionArgumentInvalid,
             format!("a sheet selection applies to `svg`, `pdf` and `png`, not `{format}`"),
         ));
     }
@@ -5683,18 +5880,16 @@ pub fn check_kicad_symbol(text: &str) -> Result<Value, ServiceError> {
 pub fn render(handle: u64, format: &str, sheet: Option<&str>) -> Result<Value, ServiceError> {
     if format != "svg" {
         return Err(ServiceError::new(
-            "capability/not-implemented",
+            ServiceErrorKind::CapabilityNotImplemented,
             format!("preview render `{format}` is not implemented in this build; use `export` to write {format}"),
         ));
     }
     let design = with_session(handle, |session| Ok(session.design.clone()))?;
     let index = match sheet {
         None => 0,
-        Some(needle) => design
-            .sheets
-            .iter()
-            .position(|sheet| sheet.id == needle || sheet.name == needle)
-            .ok_or_else(|| ServiceError::new("sheet/not-found", format!("sheet `{needle}` is not part of this design")))?,
+        Some(needle) => design.sheets.iter().position(|sheet| sheet.id == needle || sheet.name == needle).ok_or_else(|| {
+            ServiceError::new(ServiceErrorKind::SheetNotFound, format!("sheet `{needle}` is not part of this design"))
+        })?,
     };
     let target = &design.sheets[index];
     let projection = svg_projection(&design, &[target]);
@@ -5757,11 +5952,9 @@ fn summary_of(session: &Session) -> Value {
 fn sheet_index(design: &Design, sheet: Option<&str>) -> Result<usize, ServiceError> {
     match sheet {
         None => Ok(0),
-        Some(needle) => design
-            .sheets
-            .iter()
-            .position(|sheet| sheet.id == needle || sheet.name == needle)
-            .ok_or_else(|| ServiceError::new("sheet/not-found", format!("sheet `{needle}` is not part of this design"))),
+        Some(needle) => design.sheets.iter().position(|sheet| sheet.id == needle || sheet.name == needle).ok_or_else(|| {
+            ServiceError::new(ServiceErrorKind::SheetNotFound, format!("sheet `{needle}` is not part of this design"))
+        }),
     }
 }
 
@@ -7068,7 +7261,7 @@ fn inspect_design(design: &Design, checks: &[String]) -> Vec<Value> {
         for sheet in &design.sheets {
             for finding in connectivity::findings(sheet) {
                 issues.push(issue(
-                    finding.code,
+                    finding.code(),
                     finding.severity,
                     design.revision,
                     &sheet.id,
@@ -7524,8 +7717,10 @@ fn connectivity_report_of(design: &Design) -> Value {
             let groups = connectivity::groups(sheet);
             let unassigned = groups.iter().filter(|group| group.is_unassigned()).count();
             let conflicts = groups.iter().filter(|group| group.is_conflict()).count();
-            let floating_junctions =
-                connectivity::findings(sheet).iter().filter(|finding| finding.code == connectivity::JUNCTION_FLOATING).count();
+            let floating_junctions = connectivity::findings(sheet)
+                .iter()
+                .filter(|finding| finding.code() == connectivity::JUNCTION_FLOATING)
+                .count();
             group_total += groups.len();
             unassigned_total += unassigned;
             conflict_total += conflicts;
@@ -7638,7 +7833,7 @@ impl TraceGraph {
 fn split_trace_pin(text: &str) -> Result<(&str, &str), ServiceError> {
     text.rsplit_once('.')
         .filter(|(reference, pin)| !reference.is_empty() && !pin.is_empty())
-        .ok_or_else(|| ServiceError::new("session/argument-invalid", format!("`{text}` is not a `REF.PIN` node")))
+        .ok_or_else(|| ServiceError::new(ServiceErrorKind::SessionArgumentInvalid, format!("`{text}` is not a `REF.PIN` node")))
 }
 
 /// Resolves one `REF.PIN` to its sheet, component and pin name.
@@ -7650,23 +7845,24 @@ fn resolve_trace_pin<'a>(design: &'a Design, text: &'a str) -> Result<(usize, &'
             continue;
         };
         if !component.pins.iter().any(|candidate| candidate == pin) {
-            return Err(ServiceError::new("trace/pin-missing", format!("component `{reference}` has no pin `{pin}`")));
+            return Err(ServiceError::new(
+                ServiceErrorKind::TracePinMissing,
+                format!("component `{reference}` has no pin `{pin}`"),
+            ));
         }
         return Ok((sheet_index, component, pin));
     }
     Err(ServiceError::new(
-        "trace/component-missing",
+        ServiceErrorKind::TraceComponentMissing,
         format!("no component with reference `{reference}` is placed in this design"),
     ))
 }
 
 /// Resolves one hop sheet; a hop may never point outside the document.
 fn trace_sheet_name(design: &Design, index: usize) -> Result<&str, ServiceError> {
-    design
-        .sheets
-        .get(index)
-        .map(|sheet| sheet.name.as_str())
-        .ok_or_else(|| ServiceError::new("sheet/not-found", format!("sheet index {index} is not part of this design")))
+    design.sheets.get(index).map(|sheet| sheet.name.as_str()).ok_or_else(|| {
+        ServiceError::new(ServiceErrorKind::SheetNotFound, format!("sheet index {index} is not part of this design"))
+    })
 }
 
 /// Stable spelling of one port direction, matching the port editor vocabulary.

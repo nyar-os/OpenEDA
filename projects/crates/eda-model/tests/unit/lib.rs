@@ -211,7 +211,7 @@ fn net_class_export_groups_rows_by_declared_class_and_reports_pin_roles() {
          ,Sheet 1,SIG,C1,1,\n\
          ,Sheet 1,SIG,C1,2,\n"
     );
-    assert_eq!(export_with_variant(handle, "net_class", &path, Some("lite")).unwrap_err().code, "session/argument-invalid");
+    assert_eq!(export_with_variant(handle, "net_class", &path, Some("lite")).unwrap_err().code(), "session/argument-invalid");
     close(handle).expect("close");
 }
 
@@ -449,7 +449,7 @@ fn create_edit_save_open_round_trip_and_exports() {
 
     close(handle).expect("close created");
     close(reopened).expect("close reopened");
-    assert_eq!(summary(handle).unwrap_err().code, "design/not-found");
+    assert_eq!(summary(handle).unwrap_err().code(), "design/not-found");
 }
 
 #[test]
@@ -505,7 +505,7 @@ fn inspection_reports_real_findings_and_rejects_unsupported_checks() {
     assert!(!erc_codes.contains(&"component-empty-value"));
 
     let unsupported = inspect(handle, Some(vec!["drc".to_string()])).unwrap_err();
-    assert_eq!(unsupported.code, "capability/not-implemented");
+    assert_eq!(unsupported.code(), "capability/not-implemented");
 
     close(handle).expect("close");
 }
@@ -541,17 +541,17 @@ fn editing_rejects_duplicate_references_and_missing_pins() {
         },
     )
     .unwrap_err();
-    assert_eq!(duplicate_error.code, "object/duplicate");
+    assert_eq!(duplicate_error.code(), "object/duplicate");
 
     let missing_component =
         connect_net(handle, ConnectNetRequest { sheet: None, net: "VCC".to_string(), nodes: vec!["C9.1".to_string()] })
             .unwrap_err();
-    assert_eq!(missing_component.code, "object/not-found");
+    assert_eq!(missing_component.code(), "object/not-found");
 
     let missing_pin =
         connect_net(handle, ConnectNetRequest { sheet: None, net: "VCC".to_string(), nodes: vec!["R1.2".to_string()] })
             .unwrap_err();
-    assert_eq!(missing_pin.code, "object/not-found");
+    assert_eq!(missing_pin.code(), "object/not-found");
 
     let deleted = delete_component(handle, "R1", None).expect("delete");
     assert_eq!(deleted["deleted"], "R1");
@@ -976,7 +976,7 @@ fn inspection_applies_severity_overrides_and_waivers() {
         },
     )
     .unwrap_err();
-    assert_eq!(invalid.code, "session/argument-invalid");
+    assert_eq!(invalid.code(), "session/argument-invalid");
     close(handle).expect("close");
 }
 
@@ -984,8 +984,8 @@ fn inspection_applies_severity_overrides_and_waivers() {
 fn undo_and_redo_walk_the_per_handle_history() {
     let created = create(CreateRequest::default()).expect("create");
     let handle = created["handle"].as_u64().expect("handle");
-    assert_eq!(undo(handle).unwrap_err().code, "history/empty");
-    assert_eq!(redo(handle).unwrap_err().code, "history/empty");
+    assert_eq!(undo(handle).unwrap_err().code(), "history/empty");
+    assert_eq!(redo(handle).unwrap_err().code(), "history/empty");
 
     for (reference, value) in [("R1", "10k"), ("C1", "100n")] {
         add_component(
@@ -1088,7 +1088,7 @@ fn history_is_bounded_to_the_newest_snapshots() {
         undo(handle).expect("undo");
     }
     assert_eq!(summary(handle).expect("summary")["canUndo"], false);
-    assert_eq!(undo(handle).unwrap_err().code, "history/empty");
+    assert_eq!(undo(handle).unwrap_err().code(), "history/empty");
     close(handle).expect("close");
 }
 
@@ -1113,7 +1113,7 @@ fn sheets_can_be_added_renamed_and_deleted_with_integrity_rules() {
     )
     .expect("add R1");
 
-    assert_eq!(delete_sheet(handle, "sheet-1").unwrap_err().code, "sheet/not-empty");
+    assert_eq!(delete_sheet(handle, "sheet-1").unwrap_err().code(), "sheet/not-empty");
     let renamed = rename_sheet(handle, "sheet-2", "Main").expect("rename sheet");
     assert_eq!(renamed["sheet"]["name"], "Main");
     let report = summary(handle).expect("summary");
@@ -1121,9 +1121,9 @@ fn sheets_can_be_added_renamed_and_deleted_with_integrity_rules() {
     assert_eq!(report["counts"]["sheets"], 2);
 
     delete_sheet(handle, "sheet-2").expect("delete empty sheet");
-    assert_eq!(delete_sheet(handle, "sheet-1").unwrap_err().code, "sheet/last-sheet");
+    assert_eq!(delete_sheet(handle, "sheet-1").unwrap_err().code(), "sheet/last-sheet");
     add_sheet(handle, Some("Main")).expect("add sheet again");
-    assert_eq!(add_sheet(handle, Some("Sheet 1")).unwrap_err().code, "object/duplicate");
+    assert_eq!(add_sheet(handle, Some("Sheet 1")).unwrap_err().code(), "object/duplicate");
     close(handle).expect("close");
 }
 
@@ -1168,7 +1168,7 @@ fn deep_edits_keep_nets_and_wires_referentially_sound() {
             MoveComponentRequest { sheet: None, reference: "R9".to_string(), x: 0.0, y: 0.0, rotation: None }
         )
         .unwrap_err()
-        .code,
+        .code(),
         "object/not-found"
     );
 
@@ -1200,7 +1200,7 @@ fn deep_edits_keep_nets_and_wires_referentially_sound() {
 
     delete_wire(handle, "wire-1", None).expect("delete wire");
     assert_eq!(list(handle).expect("list")["wires"], json!([]));
-    assert_eq!(delete_wire(handle, "wire-1", None).unwrap_err().code, "object/not-found");
+    assert_eq!(delete_wire(handle, "wire-1", None).unwrap_err().code(), "object/not-found");
 
     add_wire(handle, AddWireRequest { sheet: None, net: Some("VIN".to_string()), from: [0.0, 0.0], to: [10.0, 0.0] })
         .expect("add wire again");
@@ -1317,7 +1317,7 @@ fn component_update_changes_only_the_named_fields() {
         },
     )
     .expect_err("unknown reference");
-    assert_eq!(missing.code, "object/not-found");
+    assert_eq!(missing.code(), "object/not-found");
     assert_eq!(summary(handle).expect("summary")["revision"].as_u64(), Some(before + 3));
 
     for request in [
@@ -1349,7 +1349,7 @@ fn component_update_changes_only_the_named_fields() {
             rotation: None,
         },
     ] {
-        assert_eq!(update_component(handle, request).expect_err("invalid request").code, "session/argument-invalid");
+        assert_eq!(update_component(handle, request).expect_err("invalid request").code(), "session/argument-invalid");
     }
     close(handle).expect("close");
 }
@@ -1398,19 +1398,19 @@ fn wires_can_be_listed_and_updated_in_place() {
     let no_change =
         update_wire(handle, UpdateWireRequest { sheet: None, id: "wire-1".to_string(), net: None, from: None, to: None })
             .expect_err("nothing to update");
-    assert_eq!(no_change.code, "session/argument-invalid");
+    assert_eq!(no_change.code(), "session/argument-invalid");
     let missing = update_wire(
         handle,
         UpdateWireRequest { sheet: None, id: "wire-9".to_string(), net: Some("GND".to_string()), from: None, to: None },
     )
     .expect_err("unknown wire");
-    assert_eq!(missing.code, "object/not-found");
+    assert_eq!(missing.code(), "object/not-found");
     let infinite = update_wire(
         handle,
         UpdateWireRequest { sheet: None, id: "wire-1".to_string(), net: None, from: Some([f64::INFINITY, 0.0]), to: None },
     )
     .expect_err("non-finite point");
-    assert_eq!(infinite.code, "session/argument-invalid");
+    assert_eq!(infinite.code(), "session/argument-invalid");
     close(handle).expect("close");
 }
 
@@ -1465,15 +1465,15 @@ fn wire_merge_rejects_mismatched_pairs() {
         add_wire(handle, AddWireRequest { sheet: None, net: net.map(str::to_string), from, to }).expect("add wire");
     }
 
-    assert_eq!(merge_wires(handle, "sheet-1", 0, 2).expect_err("different net").code, "wire/merge-mismatch");
-    assert_eq!(merge_wires(handle, "sheet-1", 0, 3).expect_err("non-collinear").code, "wire/merge-mismatch");
-    assert_eq!(merge_wires(handle, "sheet-1", 0, 4).expect_err("not touching").code, "wire/merge-mismatch");
-    assert_eq!(merge_wires(handle, "sheet-1", 0, 5).expect_err("overlap").code, "wire/merge-mismatch");
-    assert_eq!(merge_wires(handle, "sheet-1", 0, 0).expect_err("same wire").code, "wire/merge-mismatch");
-    assert_eq!(merge_wires(handle, "sheet-1", 0, 6).expect_err("zero-length").code, "session/argument-invalid");
-    assert_eq!(merge_wires(handle, "sheet-1", 0, 99).expect_err("unknown index").code, "object/not-found");
-    assert_eq!(merge_wires(handle, "sheet-1", 99, 0).expect_err("unknown first index").code, "object/not-found");
-    assert_eq!(merge_wires(handle, "missing", 0, 1).expect_err("unknown sheet").code, "sheet/not-found");
+    assert_eq!(merge_wires(handle, "sheet-1", 0, 2).expect_err("different net").code(), "wire/merge-mismatch");
+    assert_eq!(merge_wires(handle, "sheet-1", 0, 3).expect_err("non-collinear").code(), "wire/merge-mismatch");
+    assert_eq!(merge_wires(handle, "sheet-1", 0, 4).expect_err("not touching").code(), "wire/merge-mismatch");
+    assert_eq!(merge_wires(handle, "sheet-1", 0, 5).expect_err("overlap").code(), "wire/merge-mismatch");
+    assert_eq!(merge_wires(handle, "sheet-1", 0, 0).expect_err("same wire").code(), "wire/merge-mismatch");
+    assert_eq!(merge_wires(handle, "sheet-1", 0, 6).expect_err("zero-length").code(), "session/argument-invalid");
+    assert_eq!(merge_wires(handle, "sheet-1", 0, 99).expect_err("unknown index").code(), "object/not-found");
+    assert_eq!(merge_wires(handle, "sheet-1", 99, 0).expect_err("unknown first index").code(), "object/not-found");
+    assert_eq!(merge_wires(handle, "missing", 0, 1).expect_err("unknown sheet").code(), "sheet/not-found");
 
     add_sheet(handle, Some("Power")).expect("add sheet");
     add_wire(
@@ -1481,10 +1481,13 @@ fn wire_merge_rejects_mismatched_pairs() {
         AddWireRequest { sheet: Some("Power".to_string()), net: Some("VCC".to_string()), from: [0.0, 0.0], to: [10.0, 0.0] },
     )
     .expect("wire on the second sheet");
-    assert_eq!(merge_wires(handle, "sheet-2", 0, 1).expect_err("index only exists on another sheet").code, "object/not-found");
+    assert_eq!(
+        merge_wires(handle, "sheet-2", 0, 1).expect_err("index only exists on another sheet").code(),
+        "object/not-found"
+    );
 
     add_junction(handle, AddJunctionRequest { sheet: None, x: 10.0, y: 0.0 }).expect("junction");
-    assert_eq!(merge_wires(handle, "sheet-1", 0, 1).expect_err("junction at shared point").code, "wire/merge-junction");
+    assert_eq!(merge_wires(handle, "sheet-1", 0, 1).expect_err("junction at shared point").code(), "wire/merge-junction");
 
     let netless = merge_wires(handle, "sheet-1", 7, 8).expect("net-less merge");
     assert_eq!(netless["wire"]["net"], Value::Null);
@@ -1603,7 +1606,7 @@ fn selected_components_and_wires_translate_all_or_nothing() {
         },
     )
     .expect_err("missing reference");
-    assert_eq!(missing.code, "object/not-found");
+    assert_eq!(missing.code(), "object/not-found");
     assert_eq!(list_components(handle, None).expect("unchanged")["components"][0]["x"], 15.0);
 
     let empty = translate_objects(
@@ -1611,19 +1614,19 @@ fn selected_components_and_wires_translate_all_or_nothing() {
         TranslateRequest { sheet: None, references: Vec::new(), wires: Vec::new(), dx: 1.0, dy: 0.0 },
     )
     .expect_err("nothing selected");
-    assert_eq!(empty.code, "session/argument-invalid");
+    assert_eq!(empty.code(), "session/argument-invalid");
     let still = translate_objects(
         handle,
         TranslateRequest { sheet: None, references: vec!["R1".to_string()], wires: Vec::new(), dx: 0.0, dy: 0.0 },
     )
     .expect_err("zero offset");
-    assert_eq!(still.code, "session/argument-invalid");
+    assert_eq!(still.code(), "session/argument-invalid");
     let infinite = translate_objects(
         handle,
         TranslateRequest { sheet: None, references: vec!["R1".to_string()], wires: Vec::new(), dx: f64::INFINITY, dy: 0.0 },
     )
     .expect_err("non-finite offset");
-    assert_eq!(infinite.code, "session/argument-invalid");
+    assert_eq!(infinite.code(), "session/argument-invalid");
     close(handle).expect("close");
 }
 
@@ -1717,7 +1720,7 @@ fn bom_export_groups_by_value_and_footprint_and_compresses_designators() {
             SetFootprintRequest { sheet: None, reference: "R9".to_string(), footprint: String::new() }
         )
         .unwrap_err()
-        .code,
+        .code(),
         "object/not-found"
     );
     close(handle).expect("close");
@@ -1930,11 +1933,11 @@ fn export_sheet_option_limits_the_drawing_to_one_sheet() {
     assert!(pdf.contains("(BETAONLY)") && !pdf.contains("(ALPHAONLY)"));
 
     assert_eq!(
-        export_with_options(handle, "svg", &dir.join("x.svg"), None, Some("missing")).unwrap_err().code,
+        export_with_options(handle, "svg", &dir.join("x.svg"), None, Some("missing")).unwrap_err().code(),
         "sheet/not-found"
     );
     assert_eq!(
-        export_with_options(handle, "net", &dir.join("net.txt"), None, Some("sheet-1")).unwrap_err().code,
+        export_with_options(handle, "net", &dir.join("net.txt"), None, Some("sheet-1")).unwrap_err().code(),
         "session/argument-invalid"
     );
 
@@ -1968,13 +1971,13 @@ fn open_rejects_unknown_tags_versions_and_inconsistent_documents() {
     let path = dir.join("broken.oeda");
 
     fs::write(&path, "not json").expect("write");
-    assert_eq!(open(&path).unwrap_err().code, "format/invalid");
+    assert_eq!(open(&path).unwrap_err().code(), "format/invalid");
 
     fs::write(&path, json!({ "format": "other", "version": 1, "document": {} }).to_string()).expect("write");
-    assert_eq!(open(&path).unwrap_err().code, "format/invalid");
+    assert_eq!(open(&path).unwrap_err().code(), "format/invalid");
 
     fs::write(&path, json!({ "format": "open-eda-design", "version": 2, "document": {} }).to_string()).expect("write");
-    assert_eq!(open(&path).unwrap_err().code, "format/unsupported-version");
+    assert_eq!(open(&path).unwrap_err().code(), "format/unsupported-version");
 
     let mut design = Design {
         id: "design-1".to_string(),
@@ -2024,7 +2027,7 @@ fn open_rejects_unknown_tags_versions_and_inconsistent_documents() {
 
     design.units = "inch".to_string();
     write(&design);
-    assert_eq!(open(&path).unwrap_err().code, "format/invalid");
+    assert_eq!(open(&path).unwrap_err().code(), "format/invalid");
 
     design.units = "mm".to_string();
     design.sheets[0].nets.push(Net {
@@ -2033,7 +2036,7 @@ fn open_rejects_unknown_tags_versions_and_inconsistent_documents() {
         nodes: vec![Node { reference: "C9".to_string(), pin: "1".to_string() }],
     });
     write(&design);
-    assert_eq!(open(&path).unwrap_err().code, "format/invalid");
+    assert_eq!(open(&path).unwrap_err().code(), "format/invalid");
 }
 
 #[test]
@@ -2044,7 +2047,7 @@ fn save_refuses_to_overwrite_by_default() {
     let handle = created["handle"].as_u64().expect("handle");
 
     save(handle, &path, false).expect("first save");
-    assert_eq!(save(handle, &path, false).unwrap_err().code, "format/invalid");
+    assert_eq!(save(handle, &path, false).unwrap_err().code(), "format/invalid");
     save(handle, &path, true).expect("overwrite save");
     assert!(path.is_file());
 
@@ -2257,10 +2260,10 @@ fn junction_and_text_edits_render_in_the_svg_projection() {
     assert!(svg.contains(">NOTE &lt;A&gt;</text>"));
 
     let rejected = add_junction(handle, AddJunctionRequest { sheet: None, x: f64::NAN, y: 0.0 }).unwrap_err();
-    assert_eq!(rejected.code, "session/argument-invalid");
+    assert_eq!(rejected.code(), "session/argument-invalid");
     let rejected_text =
         add_text(handle, AddTextRequest { sheet: None, text: "x".to_string(), x: 0.0, y: f64::INFINITY }).unwrap_err();
-    assert_eq!(rejected_text.code, "session/argument-invalid");
+    assert_eq!(rejected_text.code(), "session/argument-invalid");
     close(handle).expect("close");
 }
 
@@ -2355,10 +2358,10 @@ fn validation_rejects_non_finite_junction_and_text_coordinates() {
         next_net: 1,
         next_wire: 1,
     };
-    assert_eq!(validate_design(&design).unwrap_err().code, "format/invalid");
+    assert_eq!(validate_design(&design).unwrap_err().code(), "format/invalid");
     design.sheets[0].junctions.clear();
     design.sheets[0].texts.push(TextLabel { text: "note".to_string(), x: 0.0, y: f64::INFINITY });
-    assert_eq!(validate_design(&design).unwrap_err().code, "format/invalid");
+    assert_eq!(validate_design(&design).unwrap_err().code(), "format/invalid");
 }
 
 #[test]
@@ -2446,7 +2449,7 @@ fn no_connect_flags_mark_pins_and_erc_ignores_them() {
         },
     )
     .expect_err("duplicate flag");
-    assert_eq!(duplicate.code, "no-connect/duplicate");
+    assert_eq!(duplicate.code(), "no-connect/duplicate");
     let missing = add_no_connect(
         handle,
         AddNoConnectRequest {
@@ -2457,7 +2460,7 @@ fn no_connect_flags_mark_pins_and_erc_ignores_them() {
         },
     )
     .expect_err("missing pin");
-    assert_eq!(missing.code, "no-connect/pin-missing");
+    assert_eq!(missing.code(), "no-connect/pin-missing");
 
     let removed = delete_no_connect(handle, 0, None).expect("delete flag");
     assert_eq!(removed["remaining"], 0);
@@ -2465,7 +2468,7 @@ fn no_connect_flags_mark_pins_and_erc_ignores_them() {
         inspect_with_options(handle, InspectOptions { checks: Some(vec!["erc".to_string()]), ..InspectOptions::default() })
             .expect("inspect");
     assert_eq!(unconnected(&restored), 1);
-    assert_eq!(delete_no_connect(handle, 0, None).expect_err("out of range").code, "no-connect/not-found");
+    assert_eq!(delete_no_connect(handle, 0, None).expect_err("out of range").code(), "no-connect/not-found");
     close(handle).expect("close");
 }
 
@@ -2479,13 +2482,13 @@ fn junction_edits_refuse_duplicates_and_keep_indices_stable() {
     let first = add_junction(handle, AddJunctionRequest { sheet: None, x: 10.0, y: 20.0 }).expect("first junction");
     assert_eq!(first["revision"], 2);
     let duplicate = add_junction(handle, AddJunctionRequest { sheet: None, x: 10.0, y: 20.0 }).unwrap_err();
-    assert_eq!(duplicate.code, "junction/duplicate");
+    assert_eq!(duplicate.code(), "junction/duplicate");
     let second = add_junction(handle, AddJunctionRequest { sheet: None, x: 30.0, y: 40.0 }).expect("second junction");
     assert_eq!(second["revision"], 3);
     let unknown_sheet =
         add_junction(handle, AddJunctionRequest { sheet: Some("missing".to_string()), x: 1.0, y: 2.0 }).unwrap_err();
-    assert_eq!(unknown_sheet.code, "sheet/not-found");
-    assert_eq!(move_junction(handle, 1, None, 10.0, 20.0).unwrap_err().code, "junction/duplicate");
+    assert_eq!(unknown_sheet.code(), "sheet/not-found");
+    assert_eq!(move_junction(handle, 1, None, 10.0, 20.0).unwrap_err().code(), "junction/duplicate");
 
     let listed = list_junctions(handle, None).expect("list junctions");
     assert_eq!(listed["junctions"], json!([{ "index": 0, "x": 10.0, "y": 20.0 }, { "index": 1, "x": 30.0, "y": 40.0 }]));
@@ -2495,8 +2498,8 @@ fn junction_edits_refuse_duplicates_and_keep_indices_stable() {
     assert_eq!(removed["remaining"], 1);
     let relisted = list_junctions(handle, None).expect("relist");
     assert_eq!(relisted["junctions"], json!([{ "index": 0, "x": 30.0, "y": 40.0 }]));
-    assert_eq!(delete_junction(handle, 1, None).unwrap_err().code, "junction/not-found");
-    assert_eq!(delete_junction(handle, 0, Some("missing")).unwrap_err().code, "sheet/not-found");
+    assert_eq!(delete_junction(handle, 1, None).unwrap_err().code(), "junction/not-found");
+    assert_eq!(delete_junction(handle, 0, Some("missing")).unwrap_err().code(), "sheet/not-found");
 
     add_junction(handle, AddJunctionRequest { sheet: None, x: 55.0, y: 30.0 }).expect("persist junction");
     save(handle, &path, false).expect("save");
@@ -2569,8 +2572,8 @@ fn no_connect_edits_suppress_erc_only_for_pin_flags() {
     let removed = delete_no_connect(reopened_handle, 0, None).expect("remove pin flag");
     assert_eq!(removed["remaining"], 1);
     assert_eq!(unconnected(reopened_handle), 1, "removing the flag restores the finding");
-    assert_eq!(delete_no_connect(reopened_handle, 1, None).unwrap_err().code, "no-connect/not-found");
-    assert_eq!(delete_no_connect(reopened_handle, 0, Some("missing")).unwrap_err().code, "sheet/not-found");
+    assert_eq!(delete_no_connect(reopened_handle, 1, None).unwrap_err().code(), "no-connect/not-found");
+    assert_eq!(delete_no_connect(reopened_handle, 0, Some("missing")).unwrap_err().code(), "sheet/not-found");
     close(reopened_handle).expect("close");
 }
 
@@ -2613,7 +2616,7 @@ fn kicad_hierarchical_sheets_and_ports_round_trip() {
 
     let mut broken = design.clone();
     broken.hierarchy[0].width = 0.0;
-    assert_eq!(validate_design(&broken).expect_err("non-positive size").code, "format/invalid");
+    assert_eq!(validate_design(&broken).expect_err("non-positive size").code(), "format/invalid");
 }
 
 #[test]
@@ -2763,7 +2766,7 @@ fn electrical_pin_types_report_conflicts_and_unpowered_inputs() {
         SetPinTypeRequest { sheet: None, reference: "U1".to_string(), pin: "9".to_string(), pin_type: Some(PinType::Output) },
     )
     .expect_err("missing pin");
-    assert_eq!(error.code, "object/not-found");
+    assert_eq!(error.code(), "object/not-found");
     close(handle).expect("close");
 }
 
@@ -3232,12 +3235,12 @@ fn kicad_import_reads_pin_names_from_the_library_and_keeps_rotation() {
 
 #[test]
 fn kicad_import_rejects_documents_outside_the_supported_grammar() {
-    assert_eq!(import_kicad_sch("").unwrap_err().code, "format/invalid");
-    assert_eq!(import_kicad_sch("   \n\t ").unwrap_err().code, "format/invalid");
-    assert_eq!(import_kicad_sch("(not-a-schematic)").unwrap_err().code, "format/invalid");
-    assert_eq!(import_kicad_sch("(kicad_sch (version 20211123)").unwrap_err().code, "format/invalid");
-    assert_eq!(import_kicad_sch("(kicad_sch))").unwrap_err().code, "format/invalid");
-    assert_eq!(import_kicad_sch("not an s-expression").unwrap_err().code, "format/invalid");
+    assert_eq!(import_kicad_sch("").unwrap_err().code(), "format/invalid");
+    assert_eq!(import_kicad_sch("   \n\t ").unwrap_err().code(), "format/invalid");
+    assert_eq!(import_kicad_sch("(not-a-schematic)").unwrap_err().code(), "format/invalid");
+    assert_eq!(import_kicad_sch("(kicad_sch (version 20211123)").unwrap_err().code(), "format/invalid");
+    assert_eq!(import_kicad_sch("(kicad_sch))").unwrap_err().code(), "format/invalid");
+    assert_eq!(import_kicad_sch("not an s-expression").unwrap_err().code(), "format/invalid");
 }
 
 #[test]
@@ -3280,8 +3283,8 @@ fn kicad_symbol_library_import_reports_units_and_pins() {
 
 #[test]
 fn kicad_symbol_library_rejects_other_documents() {
-    assert_eq!(import_kicad_symbol("").unwrap_err().code, "format/invalid");
-    assert_eq!(import_kicad_symbol("(kicad_sch (version 1))").unwrap_err().code, "format/invalid");
+    assert_eq!(import_kicad_symbol("").unwrap_err().code(), "format/invalid");
+    assert_eq!(import_kicad_symbol("(kicad_sch (version 1))").unwrap_err().code(), "format/invalid");
     let report = import_kicad_symbol("(kicad_symbol_lib (version 20211014))").expect("empty library");
     assert_eq!(report["totals"], json!({ "symbols": 0, "pins": 0 }));
     assert_eq!(report["losses"], json!([]));
@@ -3351,7 +3354,7 @@ fn kicad_symbol_library_check_reports_duplicates_and_nameless_pins() {
     let passed = check_kicad_symbol(clean).expect("check clean library");
     assert_eq!(passed["passed"], true);
     assert_eq!(passed["findings"], json!([]));
-    assert_eq!(check_kicad_symbol("(kicad_sch (version 1))").unwrap_err().code, "format/invalid");
+    assert_eq!(check_kicad_symbol("(kicad_sch (version 1))").unwrap_err().code(), "format/invalid");
 }
 
 fn wire(handle: u64, net: Option<&str>, from: [f64; 2], to: [f64; 2]) {
@@ -3631,7 +3634,7 @@ fn component_report_reports_unknown_references_as_object_not_found() {
 
     let revision = summary(handle).expect("summary")["revision"].clone();
     let error = component_report(handle, "R9").expect_err("unknown reference");
-    assert_eq!(error.code, "object/not-found");
+    assert_eq!(error.code(), "object/not-found");
     assert!(error.message.contains("R9"));
     assert_eq!(summary(handle).expect("summary")["revision"], revision, "a failed lookup adds no revision");
     close(handle).expect("close");
@@ -3800,11 +3803,11 @@ fn net_show_scopes_to_one_sheet_and_reports_unknown_names() {
     assert_eq!(by_id["sheets"][0]["sheet"]["id"], "sheet-1");
 
     let revision = summary(handle).expect("summary")["revision"].clone();
-    assert_eq!(net_show(handle, "VCC", Some("Missing")).unwrap_err().code, "sheet/not-found");
+    assert_eq!(net_show(handle, "VCC", Some("Missing")).unwrap_err().code(), "sheet/not-found");
     let missing = net_show(handle, "NOPE", None).expect_err("unknown net");
-    assert_eq!(missing.code, "net/not-found");
+    assert_eq!(missing.code(), "net/not-found");
     assert!(missing.message.contains("NOPE"));
-    assert_eq!(net_show(handle, "GND", Some("sheet-1")).expect_err("net on another sheet").code, "net/not-found");
+    assert_eq!(net_show(handle, "GND", Some("sheet-1")).expect_err("net on another sheet").code(), "net/not-found");
     assert_eq!(summary(handle).expect("summary")["revision"], revision, "failed lookups add no revision");
     close(handle).expect("close");
 }
@@ -3815,8 +3818,8 @@ fn net_show_rejects_an_empty_name() {
     let handle = created["handle"].as_u64().expect("handle");
     let revision = summary(handle).expect("summary")["revision"].clone();
 
-    assert_eq!(net_show(handle, "   ", None).unwrap_err().code, "session/argument-invalid");
-    assert_eq!(net_show(handle, "", Some("sheet-1")).unwrap_err().code, "session/argument-invalid");
+    assert_eq!(net_show(handle, "   ", None).unwrap_err().code(), "session/argument-invalid");
+    assert_eq!(net_show(handle, "", Some("sheet-1")).unwrap_err().code(), "session/argument-invalid");
     assert_eq!(summary(handle).expect("summary")["revision"], revision, "a rejected name adds no revision");
     close(handle).expect("close");
 }
@@ -4090,9 +4093,9 @@ fn junction_and_text_index_edits_are_validated() {
     let deleted = delete_text(handle, 0, None).expect("delete text");
     assert_eq!(deleted["remaining"], 0);
     delete_junction(handle, 0, None).expect("delete junction");
-    assert_eq!(move_junction(handle, 0, None, 0.0, 0.0).unwrap_err().code, "junction/not-found");
-    assert_eq!(delete_text(handle, 0, None).unwrap_err().code, "object/not-found");
-    assert_eq!(move_text(handle, 0, None, f64::NAN, 0.0).unwrap_err().code, "session/argument-invalid");
+    assert_eq!(move_junction(handle, 0, None, 0.0, 0.0).unwrap_err().code(), "junction/not-found");
+    assert_eq!(delete_text(handle, 0, None).unwrap_err().code(), "object/not-found");
+    assert_eq!(move_text(handle, 0, None, f64::NAN, 0.0).unwrap_err().code(), "session/argument-invalid");
     close(handle).expect("close");
 }
 
@@ -4212,10 +4215,10 @@ fn merge_nets_absorbs_nodes_wires_and_class_assignments() {
 
     let itself = merge_nets(handle, MergeNetsRequest { sheet: None, target: "VCC".to_string(), source: "VCC".to_string() })
         .expect_err("same net");
-    assert_eq!(itself.code, "session/argument-invalid");
+    assert_eq!(itself.code(), "session/argument-invalid");
     let missing = merge_nets(handle, MergeNetsRequest { sheet: None, target: "VCC".to_string(), source: "GND".to_string() })
         .expect_err("unknown source");
-    assert_eq!(missing.code, "object/not-found");
+    assert_eq!(missing.code(), "object/not-found");
     close(handle).expect("close");
 }
 
@@ -4485,33 +4488,35 @@ fn buses_are_declared_listed_expanded_and_removed() {
     assert_eq!(added["bus"], json!({ "id": "bus-1", "name": "DATA", "width": 4, "aliases": ["D"] }));
     assert_eq!(added["revision"], 3);
     assert_eq!(
-        add_bus(handle, AddBusRequest { name: "DATA".to_string(), width: 2, aliases: Vec::new() }).unwrap_err().code,
+        add_bus(handle, AddBusRequest { name: "DATA".to_string(), width: 2, aliases: Vec::new() }).unwrap_err().code(),
         "object/duplicate"
     );
     assert_eq!(
-        add_bus(handle, AddBusRequest { name: "ADDR".to_string(), width: 2, aliases: vec!["D".to_string()] }).unwrap_err().code,
+        add_bus(handle, AddBusRequest { name: "ADDR".to_string(), width: 2, aliases: vec!["D".to_string()] })
+            .unwrap_err()
+            .code(),
         "object/duplicate",
         "an alias cannot resolve to two buses"
     );
     assert_eq!(
         add_bus(handle, AddBusRequest { name: "ADDR".to_string(), width: 2, aliases: vec!["DATA1".to_string()] })
             .unwrap_err()
-            .code,
+            .code(),
         "object/duplicate",
         "an alias cannot shadow a bus member name"
     );
     assert_eq!(
-        add_bus(handle, AddBusRequest { name: "ADDR".to_string(), width: 0, aliases: Vec::new() }).unwrap_err().code,
+        add_bus(handle, AddBusRequest { name: "ADDR".to_string(), width: 0, aliases: Vec::new() }).unwrap_err().code(),
         "session/argument-invalid"
     );
     assert_eq!(
-        add_bus(handle, AddBusRequest { name: "  ".to_string(), width: 1, aliases: Vec::new() }).unwrap_err().code,
+        add_bus(handle, AddBusRequest { name: "  ".to_string(), width: 1, aliases: Vec::new() }).unwrap_err().code(),
         "session/argument-invalid"
     );
     assert_eq!(
         add_bus(handle, AddBusRequest { name: "ADDR".to_string(), width: 1, aliases: vec!["A B".to_string()] })
             .unwrap_err()
-            .code,
+            .code(),
         "session/argument-invalid",
         "an alias must be a legal net name"
     );
@@ -4547,7 +4552,7 @@ fn buses_are_declared_listed_expanded_and_removed() {
     assert_eq!(removed["deleted"], "DATA");
     assert_eq!(removed["remaining"], 0);
     assert_eq!(list_buses(handle).expect("list again")["buses"], json!([]));
-    assert_eq!(remove_bus(handle, "DATA").unwrap_err().code, "object/not-found");
+    assert_eq!(remove_bus(handle, "DATA").unwrap_err().code(), "object/not-found");
     close(handle).expect("close");
 }
 
@@ -4650,37 +4655,37 @@ fn net_class_declaration_rejects_bad_attributes_and_unknown_targets() {
         buses,
     };
     assert_eq!(
-        add_net_class(handle, base("", 0.2, 0.0, 0.0, Vec::new(), Vec::new())).unwrap_err().code,
+        add_net_class(handle, base("", 0.2, 0.0, 0.0, Vec::new(), Vec::new())).unwrap_err().code(),
         "session/argument-invalid",
         "a class needs a name"
     );
     assert_eq!(
-        add_net_class(handle, base("Bad Name", 0.2, 0.0, 0.0, Vec::new(), Vec::new())).unwrap_err().code,
+        add_net_class(handle, base("Bad Name", 0.2, 0.0, 0.0, Vec::new(), Vec::new())).unwrap_err().code(),
         "session/argument-invalid",
         "a class name cannot contain whitespace"
     );
     assert_eq!(
-        add_net_class(handle, base("Signal", 0.0, 0.0, 0.0, Vec::new(), Vec::new())).unwrap_err().code,
+        add_net_class(handle, base("Signal", 0.0, 0.0, 0.0, Vec::new(), Vec::new())).unwrap_err().code(),
         "session/argument-invalid",
         "a width must be above zero"
     );
     assert_eq!(
-        add_net_class(handle, base("Signal", 0.2, -1.0, 0.0, Vec::new(), Vec::new())).unwrap_err().code,
+        add_net_class(handle, base("Signal", 0.2, -1.0, 0.0, Vec::new(), Vec::new())).unwrap_err().code(),
         "session/argument-invalid",
         "clearance cannot be negative"
     );
     assert_eq!(
-        add_net_class(handle, base("Signal", 0.2, 0.0, -1.0, Vec::new(), Vec::new())).unwrap_err().code,
+        add_net_class(handle, base("Signal", 0.2, 0.0, -1.0, Vec::new(), Vec::new())).unwrap_err().code(),
         "session/argument-invalid",
         "a via diameter cannot be negative"
     );
     assert_eq!(
-        add_net_class(handle, base("Signal", 0.2, 0.0, 0.0, vec!["NOPE".to_string()], Vec::new())).unwrap_err().code,
+        add_net_class(handle, base("Signal", 0.2, 0.0, 0.0, vec!["NOPE".to_string()], Vec::new())).unwrap_err().code(),
         "object/not-found",
         "a class cannot assign a net the document does not declare"
     );
     assert_eq!(
-        add_net_class(handle, base("Signal", 0.2, 0.0, 0.0, Vec::new(), vec!["NOPE".to_string()])).unwrap_err().code,
+        add_net_class(handle, base("Signal", 0.2, 0.0, 0.0, Vec::new(), vec!["NOPE".to_string()])).unwrap_err().code(),
         "object/not-found",
         "a class cannot assign a bus the document does not declare"
     );
@@ -4781,28 +4786,28 @@ fn reference_prefix_rules_validate_declarations_and_assignments() {
 
     let rule = |class: &str, prefix: &str| ReferencePrefixRequest { class: class.to_string(), prefix: prefix.to_string() };
     assert_eq!(
-        set_reference_prefix(handle, rule("", "R")).unwrap_err().code,
+        set_reference_prefix(handle, rule("", "R")).unwrap_err().code(),
         "session/argument-invalid",
         "a rule needs a class"
     );
     assert_eq!(
-        set_reference_prefix(handle, rule("resistor", "r")).unwrap_err().code,
+        set_reference_prefix(handle, rule("resistor", "r")).unwrap_err().code(),
         "session/argument-invalid",
         "a prefix is uppercase"
     );
     assert_eq!(
-        set_reference_prefix(handle, rule("resistor", "R1")).unwrap_err().code,
+        set_reference_prefix(handle, rule("resistor", "R1")).unwrap_err().code(),
         "session/argument-invalid",
         "digits are not part of a prefix"
     );
-    assert_eq!(set_reference_prefix(handle, rule("resistor", "TOOLONGPREFIX")).unwrap_err().code, "session/argument-invalid");
+    assert_eq!(set_reference_prefix(handle, rule("resistor", "TOOLONGPREFIX")).unwrap_err().code(), "session/argument-invalid");
     assert_eq!(
         set_component_class(
             handle,
             ComponentClassRequest { sheet: None, reference: "R1".to_string(), class: "resistor".to_string() }
         )
         .unwrap_err()
-        .code,
+        .code(),
         "object/not-found",
         "a class needs a declared rule before it can be assigned"
     );
@@ -4816,7 +4821,7 @@ fn reference_prefix_rules_validate_declarations_and_assignments() {
             ComponentClassRequest { sheet: None, reference: "R9".to_string(), class: "resistor".to_string() }
         )
         .unwrap_err()
-        .code,
+        .code(),
         "object/not-found"
     );
 
@@ -4955,7 +4960,7 @@ fn kicad_netlist_import_reports_losses_and_netlist_conflicts() {
     assert_eq!(report["nets"]["modified"][0]["name"], "VCC");
     assert_eq!(report["nets"]["modified"][0]["addedNodes"], json!(["C1.1"]));
     assert_eq!(report["nets"]["removed"][0]["name"], "SIG");
-    assert_eq!(import_kicad_net("(kicad_sch (version 20230121))").unwrap_err().code, "format/invalid");
+    assert_eq!(import_kicad_net("(kicad_sch (version 20230121))").unwrap_err().code(), "format/invalid");
     close(handle).expect("close");
 }
 
@@ -5216,18 +5221,18 @@ fn variants_filter_and_override_bom_rows_and_persist() {
     assert_eq!(json_report["artifact"]["variant"], "lite");
     assert!(!fs::read_to_string(&variant_json).expect("read json").contains("R2"));
 
-    assert_eq!(export_with_variant(handle, "bom", &default_bom, Some("missing")).unwrap_err().code, "object/not-found");
-    assert_eq!(export_with_variant(handle, "net", &default_bom, Some("lite")).unwrap_err().code, "session/argument-invalid");
+    assert_eq!(export_with_variant(handle, "bom", &default_bom, Some("missing")).unwrap_err().code(), "object/not-found");
+    assert_eq!(export_with_variant(handle, "net", &default_bom, Some("lite")).unwrap_err().code(), "session/argument-invalid");
     assert_eq!(
         add_variant(handle, VariantRequest { name: "lite".to_string(), dnp: vec!["R9".to_string()], values: BTreeMap::new() })
             .unwrap_err()
-            .code,
+            .code(),
         "object/not-found"
     );
     assert_eq!(
         add_variant(handle, VariantRequest { name: "  ".to_string(), dnp: Vec::new(), values: BTreeMap::new() })
             .unwrap_err()
-            .code,
+            .code(),
         "session/argument-invalid"
     );
 
@@ -5240,7 +5245,7 @@ fn variants_filter_and_override_bom_rows_and_persist() {
     assert_eq!(listed["variants"][0]["dnp"], json!(["R2"]));
     let removed = remove_variant(reopened, "lite").expect("remove");
     assert_eq!(removed["deleted"], "lite");
-    assert_eq!(remove_variant(reopened, "lite").unwrap_err().code, "object/not-found");
+    assert_eq!(remove_variant(reopened, "lite").unwrap_err().code(), "object/not-found");
     close(reopened).expect("close");
 }
 
@@ -5435,7 +5440,7 @@ fn component_properties_are_edited_listed_and_persisted() {
             },
         )
         .unwrap_err()
-        .code,
+        .code(),
         "session/argument-invalid"
     );
     assert_eq!(
@@ -5449,7 +5454,7 @@ fn component_properties_are_edited_listed_and_persisted() {
             },
         )
         .unwrap_err()
-        .code,
+        .code(),
         "session/argument-invalid"
     );
     assert_eq!(
@@ -5463,7 +5468,7 @@ fn component_properties_are_edited_listed_and_persisted() {
             },
         )
         .unwrap_err()
-        .code,
+        .code(),
         "object/not-found"
     );
 
@@ -5483,7 +5488,7 @@ fn component_properties_are_edited_listed_and_persisted() {
             RemoveComponentPropertyRequest { sheet: None, reference: "R1".to_string(), key: "Description".to_string() },
         )
         .unwrap_err()
-        .code,
+        .code(),
         "object/not-found"
     );
     let listed = list_component_properties(reopened, "R1", None).expect("list after remove");
@@ -5526,7 +5531,7 @@ fn hierarchical_sheets_and_ports_are_edited_listed_and_persisted() {
             },
         )
         .unwrap_err()
-        .code,
+        .code(),
         "object/duplicate"
     );
     assert_eq!(
@@ -5542,7 +5547,7 @@ fn hierarchical_sheets_and_ports_are_edited_listed_and_persisted() {
             },
         )
         .unwrap_err()
-        .code,
+        .code(),
         "session/argument-invalid"
     );
 
@@ -5572,7 +5577,7 @@ fn hierarchical_sheets_and_ports_are_edited_listed_and_persisted() {
             },
         )
         .unwrap_err()
-        .code,
+        .code(),
         "object/duplicate"
     );
     assert_eq!(
@@ -5587,7 +5592,7 @@ fn hierarchical_sheets_and_ports_are_edited_listed_and_persisted() {
             },
         )
         .unwrap_err()
-        .code,
+        .code(),
         "object/not-found"
     );
 
@@ -5610,13 +5615,13 @@ fn hierarchical_sheets_and_ports_are_edited_listed_and_persisted() {
     assert_eq!(
         remove_hierarchy_port(reopened, RemoveHierarchyPortRequest { sheet: "Power".to_string(), name: "VIN".to_string() },)
             .unwrap_err()
-            .code,
+            .code(),
         "object/not-found"
     );
     let removed = remove_hierarchy(reopened, "Power").expect("remove hierarchy");
     assert_eq!(removed["removed"], "hierarchy-1");
     assert_eq!(list_hierarchy(reopened).expect("list after remove")["count"], 0);
-    assert_eq!(remove_hierarchy(reopened, "Power").unwrap_err().code, "object/not-found");
+    assert_eq!(remove_hierarchy(reopened, "Power").unwrap_err().code(), "object/not-found");
     close(reopened).expect("close reopened");
     close(handle).expect("close");
 }
@@ -5712,7 +5717,7 @@ fn copy_component_duplicates_placement_and_keeps_metadata() {
             },
         )
         .unwrap_err()
-        .code,
+        .code(),
         "object/duplicate"
     );
     assert_eq!(
@@ -5727,7 +5732,7 @@ fn copy_component_duplicates_placement_and_keeps_metadata() {
             },
         )
         .unwrap_err()
-        .code,
+        .code(),
         "object/not-found"
     );
     assert_eq!(
@@ -5742,7 +5747,7 @@ fn copy_component_duplicates_placement_and_keeps_metadata() {
             },
         )
         .unwrap_err()
-        .code,
+        .code(),
         "session/argument-invalid"
     );
     assert_eq!(
@@ -5757,7 +5762,7 @@ fn copy_component_duplicates_placement_and_keeps_metadata() {
             },
         )
         .unwrap_err()
-        .code,
+        .code(),
         "session/argument-invalid"
     );
 
@@ -5806,21 +5811,21 @@ fn texts_are_listed_and_updated_in_place() {
     assert_eq!(
         update_text(handle, UpdateTextRequest { sheet: None, index: 0, text: Some("   ".to_string()), x: None, y: None },)
             .unwrap_err()
-            .code,
+            .code(),
         "session/argument-invalid"
     );
     assert_eq!(
-        update_text(handle, UpdateTextRequest { sheet: None, index: 0, text: None, x: None, y: None }).unwrap_err().code,
+        update_text(handle, UpdateTextRequest { sheet: None, index: 0, text: None, x: None, y: None }).unwrap_err().code(),
         "session/argument-invalid"
     );
     assert_eq!(
         update_text(handle, UpdateTextRequest { sheet: None, index: 0, text: None, x: Some(f64::NAN), y: None })
             .unwrap_err()
-            .code,
+            .code(),
         "session/argument-invalid"
     );
     assert_eq!(
-        update_text(handle, UpdateTextRequest { sheet: None, index: 9, text: None, x: Some(1.0), y: None }).unwrap_err().code,
+        update_text(handle, UpdateTextRequest { sheet: None, index: 9, text: None, x: Some(1.0), y: None }).unwrap_err().code(),
         "object/not-found"
     );
     assert_eq!(
@@ -5829,7 +5834,7 @@ fn texts_are_listed_and_updated_in_place() {
             UpdateTextRequest { sheet: Some("missing".to_string()), index: 0, text: None, x: Some(1.0), y: None },
         )
         .unwrap_err()
-        .code,
+        .code(),
         "sheet/not-found"
     );
 
@@ -5891,7 +5896,7 @@ fn labels_are_added_listed_updated_and_deleted() {
         },
     )
     .expect_err("missing label");
-    assert_eq!(revised.code, "object/not-found");
+    assert_eq!(revised.code(), "object/not-found");
 
     let updated = update_label(
         handle,
@@ -5920,7 +5925,7 @@ fn labels_are_added_listed_updated_and_deleted() {
             AddLabelRequest { sheet: None, text: "  ".to_string(), x: 0.0, y: 0.0, scope: None, rotation: None, justify: None },
         )
         .unwrap_err()
-        .code,
+        .code(),
         "session/argument-invalid"
     );
     assert_eq!(
@@ -5937,7 +5942,7 @@ fn labels_are_added_listed_updated_and_deleted() {
             },
         )
         .unwrap_err()
-        .code,
+        .code(),
         "session/argument-invalid"
     );
     assert_eq!(
@@ -5955,7 +5960,7 @@ fn labels_are_added_listed_updated_and_deleted() {
             },
         )
         .unwrap_err()
-        .code,
+        .code(),
         "session/argument-invalid"
     );
 
@@ -6191,9 +6196,9 @@ fn hierarchy_check_needs_a_document_path_and_stays_out_of_inspect() {
     let target = dir.join("saved.oeda");
     let created = create(CreateRequest::default()).expect("create");
     let handle = created["handle"].as_u64().expect("handle");
-    assert_eq!(check_hierarchy(handle).expect_err("no path").code, "hierarchy/document-path-missing");
+    assert_eq!(check_hierarchy(handle).expect_err("no path").code(), "hierarchy/document-path-missing");
     assert_eq!(
-        inspect(handle, Some(vec!["hierarchy".to_string()])).expect_err("inspect check").code,
+        inspect(handle, Some(vec!["hierarchy".to_string()])).expect_err("inspect check").code(),
         "capability/not-implemented"
     );
     save(handle, &target, false).expect("save");
@@ -6545,7 +6550,7 @@ fn drawing_exports_write_svg_documents_and_reject_sheet_selection() {
         assert!(contents.contains("</svg>"), "`{format}` closes the document");
     }
     assert_eq!(
-        export_with_options(handle, "block_diagram", &dir.join("x.svg"), None, Some("sheet-1")).unwrap_err().code,
+        export_with_options(handle, "block_diagram", &dir.join("x.svg"), None, Some("sheet-1")).unwrap_err().code(),
         "session/argument-invalid",
         "a design-wide drawing rejects a sheet selection",
     );
@@ -6658,8 +6663,56 @@ fn png_export_writes_a_raster_preview_and_accepts_the_sheet_selection() {
     let sheet_report = export_with_options(handle, "png", &selected, None, Some("Sheet 1")).expect("export sheet");
     assert_eq!(sheet_report["artifact"]["components"], 1);
     let unknown = export_with_options(handle, "png", &selected, None, Some("Nope")).expect_err("unknown sheet");
-    assert_eq!(unknown.code, "sheet/not-found");
+    assert_eq!(unknown.code(), "sheet/not-found");
     let variant = export_with_variant(handle, "png", &selected, Some("missing")).expect_err("variant rejected");
-    assert_eq!(variant.code, "session/argument-invalid");
+    assert_eq!(variant.code(), "session/argument-invalid");
     close(handle).expect("close");
+}
+
+#[test]
+fn service_error_kinds_keep_their_stable_codes() {
+    let cases = [
+        (ServiceErrorKind::CapabilityNotImplemented, "capability/not-implemented"),
+        (ServiceErrorKind::DesignNotFound, "design/not-found"),
+        (ServiceErrorKind::FormatInvalid, "format/invalid"),
+        (ServiceErrorKind::FormatUnsupportedVersion, "format/unsupported-version"),
+        (ServiceErrorKind::HierarchyDocumentPathMissing, "hierarchy/document-path-missing"),
+        (ServiceErrorKind::HistoryEmpty, "history/empty"),
+        (ServiceErrorKind::JunctionDuplicate, "junction/duplicate"),
+        (ServiceErrorKind::JunctionNotFound, "junction/not-found"),
+        (ServiceErrorKind::NetNotFound, "net/not-found"),
+        (ServiceErrorKind::NoConnectDuplicate, "no-connect/duplicate"),
+        (ServiceErrorKind::NoConnectNotFound, "no-connect/not-found"),
+        (ServiceErrorKind::NoConnectPinMissing, "no-connect/pin-missing"),
+        (ServiceErrorKind::ObjectDuplicate, "object/duplicate"),
+        (ServiceErrorKind::ObjectNotFound, "object/not-found"),
+        (ServiceErrorKind::PinDuplicate, "pin/duplicate"),
+        (ServiceErrorKind::PinInUse, "pin/in-use"),
+        (ServiceErrorKind::PinNotFound, "pin/not-found"),
+        (ServiceErrorKind::SessionArgumentInvalid, "session/argument-invalid"),
+        (ServiceErrorKind::SheetLastSheet, "sheet/last-sheet"),
+        (ServiceErrorKind::SheetNotEmpty, "sheet/not-empty"),
+        (ServiceErrorKind::SheetNotFound, "sheet/not-found"),
+        (ServiceErrorKind::TraceComponentMissing, "trace/component-missing"),
+        (ServiceErrorKind::TracePinMissing, "trace/pin-missing"),
+        (ServiceErrorKind::WireMergeJunction, "wire/merge-junction"),
+        (ServiceErrorKind::WireMergeMismatch, "wire/merge-mismatch"),
+        (ServiceErrorKind::WireNotFound, "wire/not-found"),
+        (ServiceErrorKind::WireSplitPointNotInterior, "wire/split-point-not-interior"),
+    ];
+    for (kind, code) in cases {
+        assert_eq!(kind.code(), code);
+        let error = ServiceError::new(kind, "message");
+        assert_eq!(error.code(), code);
+        assert_eq!(error.to_string(), format!("{code}: message"));
+    }
+}
+
+#[test]
+fn service_error_serializes_its_code_field() {
+    let error = ServiceError::new(ServiceErrorKind::WireMergeJunction, "a junction is in the way");
+    let value = serde_json::to_value(&error).expect("serialize service error");
+    assert_eq!(value["code"], "wire/merge-junction");
+    assert_eq!(value["message"], "a junction is in the way");
+    assert_eq!(value.as_object().map(|map| map.len()), Some(2), "the JSON shape is code plus message");
 }

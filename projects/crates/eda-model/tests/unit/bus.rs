@@ -315,8 +315,8 @@ fn a_rename_to_another_bus_name_is_refused() {
     add_bus(handle, AddBusRequest { name: "DATA".to_string(), width: 2, aliases: Vec::new() }).expect("add DATA");
     add_bus(handle, AddBusRequest { name: "ADDR".to_string(), width: 2, aliases: Vec::new() }).expect("add ADDR");
 
-    assert_eq!(update(handle, "DATA", Some("ADDR"), None, None).unwrap_err().code, "object/duplicate");
-    assert_eq!(update(handle, "DATA", Some("ADDR0"), None, None).unwrap_err().code, "object/duplicate");
+    assert_eq!(update(handle, "DATA", Some("ADDR"), None, None).unwrap_err().code(), "object/duplicate");
+    assert_eq!(update(handle, "DATA", Some("ADDR0"), None, None).unwrap_err().code(), "object/duplicate");
     assert_eq!(list_buses(handle).expect("list")["buses"][0]["name"], "DATA");
 
     close(handle).expect("close");
@@ -329,12 +329,12 @@ fn alias_updates_reject_name_member_and_alias_collisions() {
     add_bus(handle, AddBusRequest { name: "DATA".to_string(), width: 2, aliases: vec!["D".to_string()] }).expect("add DATA");
     add_bus(handle, AddBusRequest { name: "ADDR".to_string(), width: 2, aliases: vec!["A".to_string()] }).expect("add ADDR");
 
-    assert_eq!(update(handle, "DATA", None, None, Some(vec!["ADDR"])).unwrap_err().code, "object/duplicate");
-    assert_eq!(update(handle, "DATA", None, None, Some(vec!["ADDR0"])).unwrap_err().code, "object/duplicate");
-    assert_eq!(update(handle, "DATA", None, None, Some(vec!["A"])).unwrap_err().code, "object/duplicate");
-    assert_eq!(update(handle, "DATA", None, None, Some(vec!["D", "D"])).unwrap_err().code, "session/argument-invalid");
-    assert_eq!(update(handle, "DATA", None, None, Some(vec!["DATA"])).unwrap_err().code, "session/argument-invalid");
-    assert_eq!(update(handle, "DATA", None, None, Some(vec!["DATA0"])).unwrap_err().code, "object/duplicate");
+    assert_eq!(update(handle, "DATA", None, None, Some(vec!["ADDR"])).unwrap_err().code(), "object/duplicate");
+    assert_eq!(update(handle, "DATA", None, None, Some(vec!["ADDR0"])).unwrap_err().code(), "object/duplicate");
+    assert_eq!(update(handle, "DATA", None, None, Some(vec!["A"])).unwrap_err().code(), "object/duplicate");
+    assert_eq!(update(handle, "DATA", None, None, Some(vec!["D", "D"])).unwrap_err().code(), "session/argument-invalid");
+    assert_eq!(update(handle, "DATA", None, None, Some(vec!["DATA"])).unwrap_err().code(), "session/argument-invalid");
+    assert_eq!(update(handle, "DATA", None, None, Some(vec!["DATA0"])).unwrap_err().code(), "object/duplicate");
 
     let listed = list_buses(handle).expect("list");
     assert_eq!(listed["buses"][0]["aliases"], json!(["D"]), "a refused update leaves the declaration untouched");
@@ -349,10 +349,10 @@ fn invalid_widths_and_empty_requests_are_refused() {
     add_bus(handle, AddBusRequest { name: "DATA".to_string(), width: 2, aliases: Vec::new() }).expect("add bus");
     let revision = list_buses(handle).expect("list")["revision"].as_u64().expect("revision");
 
-    assert_eq!(update(handle, "DATA", None, Some(0), None).unwrap_err().code, "session/argument-invalid");
-    assert_eq!(update(handle, "DATA", None, None, None).unwrap_err().code, "session/argument-invalid");
-    assert_eq!(update(handle, "DATA", Some("  "), None, None).unwrap_err().code, "session/argument-invalid");
-    assert_eq!(update(handle, "DATA", None, None, Some(vec![" "])).unwrap_err().code, "session/argument-invalid");
+    assert_eq!(update(handle, "DATA", None, Some(0), None).unwrap_err().code(), "session/argument-invalid");
+    assert_eq!(update(handle, "DATA", None, None, None).unwrap_err().code(), "session/argument-invalid");
+    assert_eq!(update(handle, "DATA", Some("  "), None, None).unwrap_err().code(), "session/argument-invalid");
+    assert_eq!(update(handle, "DATA", None, None, Some(vec![" "])).unwrap_err().code(), "session/argument-invalid");
     assert_eq!(list_buses(handle).expect("list")["revision"].as_u64().expect("revision"), revision);
 
     close(handle).expect("close");
@@ -363,8 +363,8 @@ fn an_unknown_bus_id_is_not_found() {
     let created = create(CreateRequest::default()).expect("create");
     let handle = created["handle"].as_u64().expect("handle");
 
-    assert_eq!(update(handle, "bus-9", Some("ADDR"), None, None).unwrap_err().code, "object/not-found");
-    assert_eq!(update(handle, "DATA", None, Some(2), None).unwrap_err().code, "object/not-found");
+    assert_eq!(update(handle, "bus-9", Some("ADDR"), None, None).unwrap_err().code(), "object/not-found");
+    assert_eq!(update(handle, "DATA", None, Some(2), None).unwrap_err().code(), "object/not-found");
 
     close(handle).expect("close");
 }

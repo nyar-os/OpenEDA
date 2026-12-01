@@ -272,11 +272,11 @@ fn trace_rejects_unknown_references_and_pins() {
     place(handle, None, "R1", 10.0, 10.0);
 
     let missing_component = trace_pins(handle, "R9.1", "R1.1").expect_err("missing component");
-    assert_eq!(missing_component.code, "trace/component-missing");
+    assert_eq!(missing_component.code(), "trace/component-missing");
     let missing_pin = trace_pins(handle, "R1.9", "R1.1").expect_err("missing pin");
-    assert_eq!(missing_pin.code, "trace/pin-missing");
+    assert_eq!(missing_pin.code(), "trace/pin-missing");
     let malformed = trace_pins(handle, "R1", "R1.1").expect_err("malformed");
-    assert_eq!(malformed.code, "session/argument-invalid");
+    assert_eq!(malformed.code(), "session/argument-invalid");
     close(handle).expect("close");
 }
 

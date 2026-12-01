@@ -38,7 +38,7 @@ use wae::{
 };
 
 fn fail(error: ServiceError) -> Error {
-    Error::new(format!("{}: {}", error.code, error.message))
+    Error::new(format!("{}: {}", error.code(), error.message))
 }
 
 fn argument(ctx: &CallContext, index: usize) -> Result<JsValue> {
@@ -1549,7 +1549,7 @@ fn ipc_float(value: &Value, key: &str) -> std::result::Result<f64, String> {
 }
 
 fn failed(id: Value, error: &ServiceError) -> IpcOutcome {
-    failure(id, "error", format!("{}: {}", error.code, error.message))
+    failure(id, "error", format!("{}: {}", error.code(), error.message))
 }
 
 fn reply(id: Value, kind: &str, payload: Value) -> IpcOutcome {

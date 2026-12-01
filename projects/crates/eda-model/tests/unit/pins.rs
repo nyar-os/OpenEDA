@@ -53,21 +53,21 @@ fn pins_can_be_added_and_refuse_duplicates_and_illegal_names() {
 
     let duplicate =
         add_pin(handle, AddPinRequest { sheet: None, reference: "R1".to_string(), pin: "2".to_string() }).unwrap_err();
-    assert_eq!(duplicate.code, "pin/duplicate");
+    assert_eq!(duplicate.code(), "pin/duplicate");
     for illegal in ["", " ", "A B", "A.B"] {
         let refused =
             add_pin(handle, AddPinRequest { sheet: None, reference: "R1".to_string(), pin: illegal.to_string() }).unwrap_err();
-        assert_eq!(refused.code, "session/argument-invalid", "pin {illegal:?}");
+        assert_eq!(refused.code(), "session/argument-invalid", "pin {illegal:?}");
     }
     let missing_component =
         add_pin(handle, AddPinRequest { sheet: None, reference: "R9".to_string(), pin: "2".to_string() }).unwrap_err();
-    assert_eq!(missing_component.code, "object/not-found");
+    assert_eq!(missing_component.code(), "object/not-found");
     let missing_sheet = add_pin(
         handle,
         AddPinRequest { sheet: Some("missing".to_string()), reference: "R1".to_string(), pin: "2".to_string() },
     )
     .unwrap_err();
-    assert_eq!(missing_sheet.code, "sheet/not-found");
+    assert_eq!(missing_sheet.code(), "sheet/not-found");
 
     let summary = summary(handle).expect("summary");
     assert_eq!(summary["revision"], revision, "failed edits leave the revision alone");
@@ -91,7 +91,7 @@ fn pin_removal_refuses_references_and_clears_the_erc_finding() {
 
     let in_use =
         remove_pin(handle, RemovePinRequest { sheet: None, reference: "R1".to_string(), pin: "1".to_string() }).unwrap_err();
-    assert_eq!(in_use.code, "pin/in-use");
+    assert_eq!(in_use.code(), "pin/in-use");
     assert!(in_use.message.contains("SIGNAL"), "the message names the net: {}", in_use.message);
 
     add_no_connect(
@@ -106,7 +106,7 @@ fn pin_removal_refuses_references_and_clears_the_erc_finding() {
     .expect("flag R1.2");
     let flagged =
         remove_pin(handle, RemovePinRequest { sheet: None, reference: "R1".to_string(), pin: "2".to_string() }).unwrap_err();
-    assert_eq!(flagged.code, "pin/in-use");
+    assert_eq!(flagged.code(), "pin/in-use");
     assert!(flagged.message.contains("no-connect"), "the message names the flag: {}", flagged.message);
     delete_no_connect(handle, 0, None).expect("remove flag");
 
@@ -118,7 +118,7 @@ fn pin_removal_refuses_references_and_clears_the_erc_finding() {
 
     let missing =
         remove_pin(handle, RemovePinRequest { sheet: None, reference: "R1".to_string(), pin: "2".to_string() }).unwrap_err();
-    assert_eq!(missing.code, "pin/not-found");
+    assert_eq!(missing.code(), "pin/not-found");
     close(handle).expect("close");
 }
 
@@ -172,19 +172,19 @@ fn pin_rename_rewrites_nets_no_connects_and_electrical_roles() {
         RenamePinRequest { sheet: None, reference: "R1".to_string(), from: "A".to_string(), to: "B".to_string() },
     )
     .unwrap_err();
-    assert_eq!(duplicate.code, "pin/duplicate");
+    assert_eq!(duplicate.code(), "pin/duplicate");
     let missing = rename_pin(
         handle,
         RenamePinRequest { sheet: None, reference: "R1".to_string(), from: "Z".to_string(), to: "Q".to_string() },
     )
     .unwrap_err();
-    assert_eq!(missing.code, "pin/not-found");
+    assert_eq!(missing.code(), "pin/not-found");
     let illegal = rename_pin(
         handle,
         RenamePinRequest { sheet: None, reference: "R1".to_string(), from: "A".to_string(), to: "C D".to_string() },
     )
     .unwrap_err();
-    assert_eq!(illegal.code, "session/argument-invalid");
+    assert_eq!(illegal.code(), "session/argument-invalid");
 
     save(handle, &path, false).expect("a renamed pin keeps the document valid");
     close(handle).expect("close");
@@ -353,25 +353,25 @@ fn pin_swap_validates_inputs_and_skips_unconnected_pairs() {
         SwapPinsRequest { sheet: None, reference: "R1".to_string(), pin_a: "1".to_string(), pin_b: "1".to_string() },
     )
     .unwrap_err();
-    assert_eq!(same.code, "session/argument-invalid");
+    assert_eq!(same.code(), "session/argument-invalid");
     let empty = swap_pins(
         handle,
         SwapPinsRequest { sheet: None, reference: "R1".to_string(), pin_a: " ".to_string(), pin_b: "2".to_string() },
     )
     .unwrap_err();
-    assert_eq!(empty.code, "session/argument-invalid");
+    assert_eq!(empty.code(), "session/argument-invalid");
     let missing_component = swap_pins(
         handle,
         SwapPinsRequest { sheet: None, reference: "R9".to_string(), pin_a: "1".to_string(), pin_b: "2".to_string() },
     )
     .unwrap_err();
-    assert_eq!(missing_component.code, "object/not-found");
+    assert_eq!(missing_component.code(), "object/not-found");
     let missing_pin = swap_pins(
         handle,
         SwapPinsRequest { sheet: None, reference: "R1".to_string(), pin_a: "1".to_string(), pin_b: "9".to_string() },
     )
     .unwrap_err();
-    assert_eq!(missing_pin.code, "pin/not-found");
+    assert_eq!(missing_pin.code(), "pin/not-found");
     let missing_sheet = swap_pins(
         handle,
         SwapPinsRequest {
@@ -382,7 +382,7 @@ fn pin_swap_validates_inputs_and_skips_unconnected_pairs() {
         },
     )
     .unwrap_err();
-    assert_eq!(missing_sheet.code, "sheet/not-found");
+    assert_eq!(missing_sheet.code(), "sheet/not-found");
     close(handle).expect("close");
 }
 

@@ -174,10 +174,10 @@ fn a_healthy_design_passes_and_repeated_audits_are_identical() {
 
 #[test]
 fn an_unknown_or_closed_handle_is_design_not_found() {
-    assert_eq!(net_audit(9_999_999).unwrap_err().code, "design/not-found");
+    assert_eq!(net_audit(9_999_999).unwrap_err().code(), "design/not-found");
 
     let created = create(CreateRequest::default()).expect("create");
     let handle = created["handle"].as_u64().expect("handle");
     close(handle).expect("close");
-    assert_eq!(net_audit(handle).unwrap_err().code, "design/not-found");
+    assert_eq!(net_audit(handle).unwrap_err().code(), "design/not-found");
 }
